@@ -2838,6 +2838,19 @@ button, input, select, textarea { font: inherit; }
   font-weight: 600;
   color: #222;
 }
+.tag-preview-card__prices {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  white-space: nowrap;
+}
+.tag-preview-card__prices .tag-preview-card__sale {
+  color: #d2222b;
+}
+.tag-preview-card__original-price {
+  color: var(--text-secondary);
+  font-size: 11px;
+}
 
 .tag-preview-card__stepper {
   display: inline-flex;

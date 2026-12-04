@@ -49,6 +49,7 @@ export function ConsumptionPrivilegeDisplaySettingsPage({ onBack, onSaved }: Dis
         customPlaceholder: '例如：金卡特权价',
         price: '10.12',
         priceSuffix: '起',
+        listPriceBelowTag: true,
         priceCaption: '特权价格取顾客享受的消费特权生效价，此处仅配置外观。',
         previewNote: '示例商品与价格仅供演示，实际标签和价格以顾客享受的消费特权为准。',
         helpTitle: '消费特权标签说明',
@@ -57,7 +58,7 @@ export function ConsumptionPrivilegeDisplaySettingsPage({ onBack, onSaved }: Dis
           <div className="promotion-label-help">
             <section><h3>营销文案从哪里来</h3><p>默认展示「会员价」。也可使用当前消费特权的会员等级名称，或输入最多 10 个字符的自定义文案。</p></section>
             <section><h3>等级名称对应消费特权</h3><p>选择等级名称后，文案随顾客享受该消费特权的会员等级变化，不使用付费会员卡名称。</p></section>
-            <section><h3>只调整展示外观</h3><p>营销文案与特权价格可以换序，两部分各自的颜色和背景跟随内容移动。本页不配置消费特权的权益内容，预览中的商品与 ¥10.12 起均为示例。</p></section>
+            <section><h3>点单列表与商品详情</h3><p>点单列表的标签只展示营销文案。标签下方同一行展示消费特权价和划线商品售价。商品详情的标签可调整营销文案与特权价格的顺序，颜色和背景跟随内容。</p></section>
           </div>
         ),
       }} />

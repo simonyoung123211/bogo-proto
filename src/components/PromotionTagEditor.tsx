@@ -20,6 +20,7 @@ export interface PromotionTagEditorConfig {
   partOrder?: TagPart[]
   price: string
   priceSuffix?: string
+  listPriceBelowTag?: boolean
   priceCaption: string
   previewNote?: string
   helpTitle: string
@@ -49,6 +50,7 @@ export function PromotionTagEditor({ settings, onChange, config, ref }: {
       ? settings.customTagText.trim() || '自定义标签'
       : config.defaultText
   const sampleProps = { tagText, price: config.price, priceSuffix: config.priceSuffix }
+  const showPriceInTagPreview = previewView === 'detail' || !config.listPriceBelowTag
 
   const update = <K extends keyof PromotionTagEditorSettings>(key: K, value: PromotionTagEditorSettings[K]) => {
     onChange((current) => ({ ...current, [key]: value }))
@@ -107,7 +109,7 @@ export function PromotionTagEditor({ settings, onChange, config, ref }: {
       <section className="member-label-module" aria-labelledby={id + '-title'}>
         <div className="member-label-module__heading">
           <h2 id={id + '-title'}>商品促销标签</h2>
-          <span>由{config.priceLabel}和营销文案两部分组成</span>
+          <span>{config.listPriceBelowTag ? '点单列表展示营销文案，商品详情展示完整标签' : '由' + config.priceLabel + '和营销文案两部分组成'}</span>
         </div>
         <div className="member-label-editor">
           <div className="member-label-editor__form">
@@ -144,7 +146,7 @@ export function PromotionTagEditor({ settings, onChange, config, ref }: {
             {config.allowReorder !== false && (
               <fieldset className="member-label-fieldset">
                 <legend>标签排列</legend>
-                <p className="member-label-description">选择价格和文案的左右顺序。</p>
+                <p className="member-label-description">{config.listPriceBelowTag ? '选择商品详情中价格和文案的左右顺序。' : '选择价格和文案的左右顺序。'}</p>
                 <div className="member-label-order-options">
                   {orderOptions.map((order) => {
                     const title = order === 'price_left' ? '价格在左，文案在右' : '文案在左，价格在右'
@@ -216,9 +218,11 @@ export function PromotionTagEditor({ settings, onChange, config, ref }: {
               <button type="button" ref={rulesTriggerRef} className="link-btn" onClick={() => setShowRules(true)}>{config.helpLinkText} <span aria-hidden="true">↗</span></button>
             </div>
             <div className="member-label-preview__canvas">
-              <TagSample settings={settings} {...sampleProps} />
+              <TagSample settings={settings} {...sampleProps} showPrice={showPriceInTagPreview} />
               <div className="member-label-preview__legend" aria-hidden="true">
-                <span>{settings.tagTextPosition === 'price_left' ? config.priceLabel : '营销文案'}</span><span>＋</span><span>{settings.tagTextPosition === 'price_left' ? '营销文案' : config.priceLabel}</span>
+                {showPriceInTagPreview ? (
+                  <><span>{settings.tagTextPosition === 'price_left' ? config.priceLabel : '营销文案'}</span><span>＋</span><span>{settings.tagTextPosition === 'price_left' ? '营销文案' : config.priceLabel}</span></>
+                ) : <span>营销文案</span>}
               </div>
             </div>
             <p className="member-label-preview__caption">{config.priceCaption}</p>
@@ -231,7 +235,7 @@ export function PromotionTagEditor({ settings, onChange, config, ref }: {
                 <button type="button" className={previewView === 'list' ? 'is-active' : ''} aria-pressed={previewView === 'list'} onClick={() => setPreviewView('list')}>点单列表</button>
                 <button type="button" className={previewView === 'detail' ? 'is-active' : ''} aria-pressed={previewView === 'detail'} onClick={() => setPreviewView('detail')}>商品详情</button>
               </div>
-              <MemberPriceTagPreview settings={settings} {...sampleProps} view={previewView} />
+              <MemberPriceTagPreview settings={settings} {...sampleProps} view={previewView} listPriceBelowTag={config.listPriceBelowTag} />
               <p className="member-label-preview__note">{config.previewNote ?? '示例商品与价格仅供演示。实际展示由顾客身份、商品规格与生效活动决定。'}</p>
             </div>
           </aside>

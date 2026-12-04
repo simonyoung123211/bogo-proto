@@ -168,11 +168,12 @@ function tagPreviewStyle(settings: TagPreviewSettings): CSSProperties {
   } as CSSProperties
 }
 
-export function TagSample({ settings, tagText, price = '14.9', priceSuffix = '' }: {
+export function TagSample({ settings, tagText, price = '14.9', priceSuffix = '', showPrice = true }: {
   settings: TagPreviewSettings
   tagText: string
   price?: string
   priceSuffix?: string
+  showPrice?: boolean
 }) {
   const labelOnLeft = settings.tagTextPosition === 'label_left'
   const pricePart = <span className="member-price-tag-preview__price"><small>¥</small>{price}{priceSuffix}</span>
@@ -181,9 +182,11 @@ export function TagSample({ settings, tagText, price = '14.9', priceSuffix = '' 
     <div
       className={'member-price-tag-preview ' + (settings.styleMode === 'custom' && settings.backgroundStyle === 'image' ? 'is-image' : '')}
       style={tagPreviewStyle(settings)}
-      aria-label={labelOnLeft ? tagText + '，' + price + '元' + priceSuffix : price + '元' + priceSuffix + '，' + tagText}
+      aria-label={showPrice ? (labelOnLeft ? tagText + '，' + price + '元' + priceSuffix : price + '元' + priceSuffix + '，' + tagText) : tagText}
     >
-      {labelOnLeft ? <>{labelPart}{pricePart}</> : <>{pricePart}{labelPart}</>}
+      {showPrice && !labelOnLeft && pricePart}
+      {labelPart}
+      {showPrice && labelOnLeft && pricePart}
     </div>
   )
 }
@@ -194,18 +197,17 @@ export function MemberPriceTagPreview({
   price = '14.9',
   priceSuffix = '',
   view = 'list',
+  listPriceBelowTag = false,
 }: {
-  settings: Pick<MemberPriceGeneralSettings,
-    'styleMode' | 'backgroundStyle' | 'tagTextPosition' |
-    'leftBackgroundColor' | 'leftTextColor' | 'rightBackgroundColor' | 'rightTextColor' |
-    'leftBackgroundImage' | 'rightBackgroundImage'>
+  settings: TagPreviewSettings
   tagText: string
   price?: string
   priceSuffix?: string
   view?: 'list' | 'detail'
+  listPriceBelowTag?: boolean
 }) {
   const style = tagPreviewStyle(settings)
-  const previewTag = <TagSample settings={settings} tagText={tagText} price={price} priceSuffix={priceSuffix} />
+  const previewTag = <TagSample settings={settings} tagText={tagText} price={price} priceSuffix={priceSuffix} showPrice={view === 'detail' || !listPriceBelowTag} />
 
   if (view === 'detail') {
     return (
@@ -248,7 +250,14 @@ export function MemberPriceTagPreview({
         <div className="tag-preview-card__desc">鸭屎香乌龙茶X青柑柚子</div>
         {previewTag}
         <div className="tag-preview-card__footer">
-          <span className="tag-preview-card__sale">¥18</span>
+          {listPriceBelowTag ? (
+            <div className="tag-preview-card__prices">
+              <span className="tag-preview-card__sale">¥{price}{priceSuffix}</span>
+              <s className="tag-preview-card__original-price">¥18</s>
+            </div>
+          ) : (
+            <span className="tag-preview-card__sale">¥18</span>
+          )}
           <span className="tag-preview-card__stepper" aria-hidden>
             <i>−</i><b>1</b><i className="is-plus">+</i>
           </span>
