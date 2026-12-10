@@ -101,6 +101,7 @@ export function createEmptyFullReductionActivity(): FullReductionActivityForm {
     storeIds: [],
     shareMutexRelation: 'mutex_all',
     participantUser: 'all_users',
+    participantTargetIds: [],
     memberTagId: '',
     activityCode: '',
     titleDisplay: 'show',

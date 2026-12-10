@@ -1,9 +1,9 @@
+import { matchesActivityProductFilters, resolveActivityProducts } from './activityProductSearch'
+import { participantTargetError } from './promotionParticipants'
 import type { ActivityForm, ActivityOperationLog, ActivityStatus, CouponGiftConfig, GiftGroup, ListFilters } from '../types'
-import { PARTICIPANT_USER_OPTIONS, createEmptyActivity, createEmptyCouponGift, createEmptyGiftGroup, DEFAULT_PHYSICAL_GIFT_DISPLAY_TITLE, DEFAULT_STORAGE_COUPON_DISPLAY_TITLE, getCreatorProfile, products, stores } from '../mockData'
+import { createEmptyActivity, createEmptyCouponGift, createEmptyGiftGroup, DEFAULT_PHYSICAL_GIFT_DISPLAY_TITLE, DEFAULT_STORAGE_COUPON_DISPLAY_TITLE, getCreatorProfile, products, stores } from '../mockData'
 
-export function getParticipantUserLabel(activity: ActivityForm): string {
-  return PARTICIPANT_USER_OPTIONS.find((o) => o.value === activity.participantUser)?.label ?? '-'
-}
+export { promotionParticipantLabel as getParticipantUserLabel } from './promotionParticipants'
 
 export function computePublishStatus(activity: ActivityForm): ActivityStatus {
   const now = Date.now()
@@ -57,24 +57,6 @@ export function getActivityProducts(activity: ActivityForm) {
   return products.filter((p) => activity.productIds.includes(p.id))
 }
 
-function getActivityProductCandidates(activity: ActivityForm) {
-  return activity.productScope === 'all' ? products : getActivityProducts(activity)
-}
-
-function matchesProductName(activity: ActivityForm, keyword: string): boolean {
-  const kw = keyword.trim().toLowerCase()
-  if (!kw) return true
-  return getActivityProductCandidates(activity).some((p) => p.name.toLowerCase().includes(kw))
-}
-
-function matchesProductId(activity: ActivityForm, keyword: string): boolean {
-  const kw = keyword.trim().toLowerCase()
-  if (!kw) return true
-  return getActivityProductCandidates(activity).some((p) =>
-    p.id.toLowerCase().includes(kw) || p.skuId.toLowerCase().includes(kw),
-  )
-}
-
 export function getActivityGiftProducts(activity: ActivityForm) {
   const ids = activity.giftGroups.flatMap((g) => g.physicalProductIds)
   return products.filter((p) => ids.includes(p.id))
@@ -100,15 +82,17 @@ export function withClampedMaxDiscountItemsPerOrder(activity: ActivityForm): Act
   return { ...activity, maxDiscountItemsPerOrder: min }
 }
 
+export function hasGiftStorage(activity: ActivityForm) {
+  return activity.ruleType === 'buyA_getA'
+    ? activity.buyAStorageGift.storageEnabled
+    : activity.giftGroups.some((g) => g.couponGift.storageEnabled)
+}
+
 /** 预览页顶部摘要标签 */
 export function buildActivityPreviewTags(activity: ActivityForm): string[] {
   const tags: string[] = []
   tags.push(activity.ruleType === 'buyA_getA' ? '买A送A' : `买A送B · ${getGiftGroupsSummary(activity)}`)
-
-  const storageOn = activity.ruleType === 'buyA_getA'
-    ? activity.buyAStorageGift.storageEnabled
-    : activity.giftGroups.some((g) => g.couponGift.storageEnabled)
-  tags.push(storageOn ? '已开启赠品寄存' : '未开启赠品寄存')
+  tags.push(hasGiftStorage(activity) ? '已开启赠品寄存' : '未开启赠品寄存')
 
   tags.push(getProductSummary(activity))
   tags.push(getStoreSummary(activity))
@@ -246,6 +230,8 @@ export function validateStep(activity: ActivityForm, step: number): string | nul
     if (new Date(activity.endTime) <= new Date(activity.startTime)) return '结束时间须晚于开始时间'
     const limitErr = validateLimitFields(activity)
     if (limitErr) return limitErr
+    const participantError = participantTargetError(activity)
+    if (participantError) return participantError
     if (activity.ruleType === 'buyA_getA') {
       if (activity.buyAStorageGift.storageEnabled) {
         if (!activity.buyAStorageGift.couponTemplate) {
@@ -259,8 +245,7 @@ export function validateStep(activity: ActivityForm, step: number): string | nul
     if (activity.ruleType === 'buyA_getB') {
       const giftErr = validateGiftGroups(activity.giftGroups)
       if (giftErr) return giftErr
-      const hasStorage = activity.giftGroups.some((g) => g.couponGift.storageEnabled)
-      if (hasStorage) {
+      if (hasGiftStorage(activity)) {
         if (activity.maxStorageCouponsPerOrder < 1 || activity.maxStorageCouponsPerOrder > 50) {
           return '每单最多可发放的寄存券数量须在1-50之间'
         }
@@ -287,8 +272,7 @@ export function matchesFilters(activity: ActivityForm, filters: ListFilters): bo
     const kw = filters.keyword.toLowerCase()
     if (!activity.name.toLowerCase().includes(kw) && !activity.id.toLowerCase().includes(kw)) return false
   }
-  if (filters.productName && !matchesProductName(activity, filters.productName)) return false
-  if (filters.productId && !matchesProductId(activity, filters.productId)) return false
+  if (!matchesActivityProductFilters(resolveActivityProducts(activity), filters)) return false
   if (filters.activityCode) {
     const code = filters.activityCode.toLowerCase()
     if (!activity.activityCode.toLowerCase().includes(code)) return false
@@ -321,21 +305,10 @@ export function maskPhone(phone: string): string {
   return `${digits.slice(0, 3)}****${digits.slice(-4)}`
 }
 
-export function formatCreatorDisplay(activity: ActivityForm): { maskedPhone: string; org: string } {
+export function formatCreatorDisplay(activity: Pick<ActivityForm, 'creatorPhone' | 'creatorOrg' | 'creator'>): { maskedPhone: string; org: string } {
   const phone = activity.creatorPhone || getCreatorProfile(activity.creator).phone
   const org = activity.creatorOrg || getCreatorProfile(activity.creator).org
   return { maskedPhone: maskPhone(phone), org }
-}
-
-/** 进行中活动的剩余天数文案，非进行中返回 null */
-export function getActivityRemainingLabel(activity: ActivityForm): string | null {
-  if (activity.status !== 'in_progress') return null
-  const end = new Date(activity.endTime.replace(/-/g, '/'))
-  const diffMs = end.getTime() - Date.now()
-  if (diffMs < 0) return null
-  const days = Math.ceil(diffMs / 86_400_000)
-  if (days === 0) return '今日结束'
-  return `剩余 ${days} 天`
 }
 
 export function countActivitiesByStatus(

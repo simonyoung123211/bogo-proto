@@ -1,5 +1,8 @@
 import { useState } from 'react'
-import { MEMBER_TAG_OPTIONS, PARTICIPANT_USER_OPTIONS } from '../mockData'
+import { MEMBER_TAG_OPTIONS } from '../mockData'
+import { getParticipantUserLabel } from '../utils/deliveryFeeActivity'
+import { DELIVERY_FEE_PARTICIPANT_OPTIONS } from '../utils/promotionParticipants'
+import { PromotionParticipantField } from './PromotionParticipantField'
 import type { DeliveryFeeActivityForm, DisplayToggle } from '../types'
 
 const CODE_MAX = 30
@@ -47,16 +50,12 @@ export function DeliveryFeeAdvancedOptionsFields({ activity, readOnly, onChange 
             </div>
           </FormRow>
           <FormRow label="参与用户">
-            <select
-              className="input input--wide"
-              disabled={readOnly}
-              value={activity.participantUser}
-              onChange={(e) => update('participantUser', e.target.value as DeliveryFeeActivityForm['participantUser'])}
-            >
-              {PARTICIPANT_USER_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>{o.label}</option>
-              ))}
-            </select>
+            {activity.offerMode === 'by_member_level' ? (
+              <span>由活动规则中的会员等级决定（{getParticipantUserLabel(activity)}）</span>
+            ) : (
+              <PromotionParticipantField activity={activity} options={DELIVERY_FEE_PARTICIPANT_OPTIONS} disabled={readOnly}
+                onChange={(config) => onChange({ ...activity, ...config })} />
+            )}
           </FormRow>
           <FormRow label="打标签">
             <select
@@ -117,13 +116,4 @@ function FormRow({ label, children }: { label: string; children: React.ReactNode
       <div className="form-control">{children}</div>
     </div>
   )
-}
-
-export function formatDeliveryFeeAdvancedPreview(activity: DeliveryFeeActivityForm) {
-  return {
-    mutex: activity.shareMutexRelation === 'share_all' ? '全部活动/券共享' : '全部活动/券互斥',
-    participant: PARTICIPANT_USER_OPTIONS.find((o) => o.value === activity.participantUser)?.label ?? '-',
-    titleDisplay: activity.titleDisplay === 'show' ? '展示' : '不展示',
-    activityCode: activity.activityCode || '-',
-  }
 }
