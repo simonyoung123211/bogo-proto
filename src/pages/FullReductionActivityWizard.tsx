@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useWizardIssue } from '../utils/useWizardIssue'
+import { useState } from 'react'
 import { FullReductionActivityPreview } from '../components/FullReductionActivityPreview'
 import { FullReductionAdvancedOptionsFields } from '../components/FullReductionAdvancedOptionsFields'
 import { FullReductionBasicInfoFields } from '../components/FullReductionBasicInfoFields'
@@ -14,7 +15,6 @@ import {
   SceneTickChoices,
   WizardFooterBar,
   WizardStepCards,
-  countStepPendings,
 } from '../components/promoWizardUi'
 import { CHANNELS, ORDER_TYPES, STATUS_LABELS } from '../mockData'
 import type { FullReductionActivityForm, WizardMode } from '../types'
@@ -49,18 +49,10 @@ export function FullReductionActivityWizard({
 }: FullReductionActivityWizardProps) {
   const isView = mode === 'view'
   const readOnly = isView
-  const [step, setStep] = useState(isView ? PREVIEW_STEP : 0)
-  const [error, setError] = useState<string | null>(null)
+  const [currentStep, setStep] = useState(isView ? PREVIEW_STEP : 0)
+  const step = isView ? PREVIEW_STEP : currentStep
+  const [error, setError, errorRef] = useWizardIssue(activity, step)
   const [showProductPicker, setShowProductPicker] = useState(false)
-  const errorRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    if (isView) setStep(PREVIEW_STEP)
-  }, [isView])
-
-  useEffect(() => {
-    if (error) errorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  }, [error])
 
   const update = <K extends keyof FullReductionActivityForm>(key: K, value: FullReductionActivityForm[K]) => {
     onChange({ ...activity, [key]: value })
@@ -143,7 +135,7 @@ export function FullReductionActivityWizard({
           steps={STEPS}
           step={step}
           previewStep={PREVIEW_STEP}
-          pendingCounts={countStepPendings(PREVIEW_STEP, (s) => validateStep(activity, s))}
+          validateStep={(s) => validateStep(activity, s)}
           onGoToStep={goToStep}
         />
       )}
@@ -295,7 +287,7 @@ export function FullReductionActivityWizard({
               return first?.message ? (
                 <>
                   <span className="wizard-footer__warn">还有配置待完善</span>
-                  <button type="button" className="link-btn" onClick={() => { setError(null); setStep(first.step) }}>
+                  <button type="button" className="link-btn" onClick={() => { setError(first.message); setStep(first.step) }}>
                     {first.message}
                   </button>
                 </>
@@ -317,7 +309,7 @@ export function FullReductionActivityWizard({
               {step > 0 && <button type="button" className="btn btn--default" onClick={goPrev}>上一步</button>}
               <button type="button" className="btn btn--default" onClick={onSaveDraft}>保存草稿</button>
               {step < PREVIEW_STEP ? (
-                <button type="button" className="btn btn--primary" onClick={goNext}>下一步</button>
+                <button type="button" className="btn btn--next" onClick={goNext}>下一步</button>
               ) : (
                 <button type="button" className="btn btn--primary" onClick={onSave}>保存</button>
               )}

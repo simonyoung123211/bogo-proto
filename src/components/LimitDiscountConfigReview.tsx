@@ -15,6 +15,9 @@ import { LimitDiscountAreaPreview } from './LimitDiscountAreaPreview'
 import { LimitDiscountQuotaSummary } from './LimitDiscountProductQuota'
 import { LimitDiscountStrengthSummary } from './LimitDiscountProductStrength'
 import { SelectedProductPager, SelectedProductSearchBar } from './SelectedProductTools'
+import { LimitDiscountThresholdProducts } from './LimitDiscountEligibilityFields'
+import { discountPaymentSummary } from '../utils/limitDiscountEligibility'
+import { PhysicalCardTemplateField } from './PhysicalCardTemplateField'
 
 type Activity = LimitDiscountActivityForm
 
@@ -43,7 +46,7 @@ export function limitDiscountUserLimits(activity: Activity) {
 
 export function LimitDiscountConfigReview({ activity, onEdit, showAreaPreview = false }: {
   activity: Activity
-  onEdit?: (step: number) => void
+  onEdit?: (step: number, section?: 'advanced') => void
   showAreaPreview?: boolean
 }) {
   const { eligibleStores, policyExcludedStores } = resolveDiscountStoreScope(activity)
@@ -73,15 +76,7 @@ export function LimitDiscountConfigReview({ activity, onEdit, showAreaPreview = 
         ['周期 / 时段', limitDiscountTimeSummary(activity)],
         ['不生效日期', exclusions],
       ]} />
-      <Review title="活动规则" rows={[
-        ['门槛限制', activity.thresholdType === 'limited' ? `消费金额满 ${activity.thresholdAmount} 元` : '不限'],
-        ...(activity.thresholdType === 'limited' ? [
-          ['门槛商品', activity.thresholdGoodsScope === 'all' ? '全部商品' : `${activity.thresholdGoodsScope === 'exclude' ? '排除' : '指定'} ${activity.thresholdProductIds.length} 个商品`],
-          ['计入门槛的加价项', [
-            activity.thresholdIncludeTopping && '加料', activity.thresholdIncludeCombo && '套餐加价',
-            activity.thresholdIncludePractice && '做法加价',
-          ].filter(Boolean).join('、') || '无'],
-        ] as [string, string][] : []),
+      <Review title="活动规则" editLabel="修改活动规则" onEdit={onEdit && (() => onEdit(0))} rows={[
         ['参与优惠的加价项', priceAddons],
         ['优惠商品命中', activity.hitRule === 'lowest_price' ? '优惠售价低到高的商品' : '优惠售价高到低的商品'],
         ['用户限购', limitDiscountUserLimits(activity)],
@@ -109,7 +104,19 @@ export function LimitDiscountConfigReview({ activity, onEdit, showAreaPreview = 
       ]}>
         <GoodsDetail activity={activity} />
       </Review>
-      <Review title="高级选项与展示" rows={[
+      <Review title="高级选项与展示" editLabel="修改高级选项" onEdit={onEdit && (() => onEdit(0, 'advanced'))} rows={[
+        ['门槛限制', activity.thresholdType === 'limited' ? `消费金额满 ${activity.thresholdAmount} 元` : '不限'],
+        ...(activity.thresholdType === 'limited' ? [
+          ['门槛商品', activity.thresholdGoodsScope === 'all' ? '全部商品' : `${activity.thresholdGoodsScope === 'exclude' ? '排除' : '指定'} ${activity.thresholdProductIds.length} 个规格`],
+          ['计入门槛的加价项', [
+            activity.thresholdIncludeTopping && '加料', activity.thresholdIncludeCombo && '套餐加价',
+            activity.thresholdIncludePractice && '做法加价',
+          ].filter(Boolean).join('、') || '无'],
+        ] as [string, string][] : []),
+        ['支付方式限制', discountPaymentSummary(activity)],
+        ...(activity.paymentLimitType === 'limited' && activity.paymentMethodIds.includes('gift_stored_physical_card') ? [
+          ['指定实体卡', <PhysicalCardTemplateField ids={activity.paymentCardIds} />],
+        ] as [string, ReactNode][] : []),
         ['共享互斥', activity.shareMutexRelation === 'share_all' ? '全部活动 / 券共享' : '全部活动 / 券互斥'],
         ['活动标题', `${activity.title || '未填写'} · ${activity.titleDisplay === 'show' ? '展示' : '不展示'}`],
         ['商品促销标签', `${activity.goodsLabel || '未填写'} · ${activity.goodsLabelDisplay === 'show' ? '展示' : '不展示'}`],
@@ -117,7 +124,14 @@ export function LimitDiscountConfigReview({ activity, onEdit, showAreaPreview = 
         ['活动编码', activity.activityCode || '未设置'],
         ['快捷检索名称', activity.searchKeyword || '未设置'],
         ['活动说明', activity.description || '未填写'],
-      ]} />
+      ]}>
+        {activity.thresholdType === 'limited' && activity.thresholdGoodsScope !== 'all' && (
+          <details className="ld-eligibility-review">
+            <summary>{activity.thresholdGoodsScope === 'exclude' ? '不计入门槛' : '计入门槛'}的商品明细（{activity.thresholdProductIds.length} 个规格）</summary>
+            <LimitDiscountThresholdProducts ids={activity.thresholdProductIds} />
+          </details>
+        )}
+      </Review>
     </div>
   )
 }

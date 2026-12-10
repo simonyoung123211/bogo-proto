@@ -34,6 +34,8 @@ interface ActivityListTableProps<T extends ListActivity> {
   activities: readonly T[]
   now: number
   renderFields: (activity: T) => RowFields
+  hasActivities: boolean
+  onReset: () => void
   empty: ReactNode
   extraColumns?: readonly string[]
   animated?: boolean
@@ -44,10 +46,10 @@ interface ActivityListTableProps<T extends ListActivity> {
 }
 
 const MAIN_COLUMNS = ['活动名称', '状态', '活动时间', '参与商品', '参与门店', '参与渠道', '适用人群']
-const CREATION_COLUMNS = ['创建方', '创建时间', '更新时间']
+const CREATION_COLUMNS = ['创建方', '创建 / 更新']
 
 export function ActivityListTable<T extends ListActivity>({
-  activities, now, renderFields, empty, extraColumns = [], animated, inheritedTime,
+  activities, now, renderFields, empty, hasActivities, onReset, extraColumns = [], animated, inheritedTime,
   channelOptions = CHANNELS, onRowClick, onToast,
 }: ActivityListTableProps<T>) {
   const columns = [...MAIN_COLUMNS, ...extraColumns, ...CREATION_COLUMNS]
@@ -61,7 +63,12 @@ export function ActivityListTable<T extends ListActivity>({
           </tr>
         </thead>
         <tbody className={animated ? 'table--animate-in' : undefined}>
-          {activities.length === 0 ? <tr><td colSpan={columns.length + 1}>{empty}</td></tr> : activities.map((activity, index) => {
+          {activities.length === 0 ? <tr><td colSpan={columns.length + 1}>{hasActivities ? (
+            <div className="table-empty-state">
+              <p className="table-empty-state__title">没有符合筛选条件的活动</p>
+              <button type="button" className="btn btn--default" onClick={onReset}>清空筛选</button>
+            </div>
+          ) : empty}</td></tr> : activities.map((activity, index) => {
             const fields = renderFields(activity)
             return (
               <tr key={activity.id} className={`table-row--status-${activity.status}${onRowClick ? ' table-row--clickable' : ''}`}
@@ -90,8 +97,10 @@ export function ActivityListTable<T extends ListActivity>({
                 <td className="activity-list-table__audience">{fields.audience}</td>
                 {extraColumns.map((column) => <td key={column}>{fields.extra?.[column] ?? '—'}</td>)}
                 <td><CreatorCell activity={activity} /></td>
-                <td><TimestampCell value={activity.createdAt} /></td>
-                <td><TimestampCell value={activity.updatedAt || activity.createdAt} /></td>
+                <td className="activity-dates">
+                  <TimestampCell label="创建" value={activity.createdAt} />
+                  <TimestampCell label="更新" value={activity.updatedAt || activity.createdAt} />
+                </td>
                 <td className="activity-list-table__actions" onClick={(event) => event.stopPropagation()}>
                   <div className="table-actions">{fields.actions}</div>
                 </td>
@@ -158,9 +167,11 @@ function CreatorCell({ activity }: { activity: ListActivity }) {
   )
 }
 
-function TimestampCell({ value }: { value?: string }) {
-  const [date, time] = (value || '—').split(' ')
-  return <div className="timestamp-cell" title={value}><div>{date}</div>{time && <div className="timestamp-cell__time">{time}</div>}</div>
+function TimestampCell({ label, value }: { label: string; value?: string }) {
+  return <div className="promo-date" tabIndex={value ? 0 : undefined} aria-label={label + ' ' + (value || '—')}>
+    {label[0]} {value?.split(/[ T]/)[0] || '—'}
+    {value && <span role="tooltip">{label}于 {value}</span>}
+  </div>
 }
 
 export function ActivityScopeLink({ label, onClick }: { label: string; onClick: () => void }) {

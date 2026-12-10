@@ -10,17 +10,18 @@ import type {
 } from '../types'
 import {
   LIMIT_DISCOUNT_CHANNELS,
-  LIMIT_DISCOUNT_PARTICIPANTS,
   LIMIT_DISCOUNT_SCENES,
   LIMIT_DISCOUNT_STORE_TAGS,
   createEmptyLimitDiscountActivity,
 } from '../mockLimitDiscountData'
 import { MEMBER_TAG_OPTIONS, getCreatorProfile, products } from '../mockData'
+import { promotionParticipantLabel } from './promotionParticipants'
 import { getLegacyLimitDiscountPerspective } from '../mockActivityPerspectives'
 import { createOperationLog, formatActivityDateTime, maskPhone } from './activity'
 import { matchesActivityProductFilters, resolveActivityProducts } from './activityProductSearch'
 import { discountAreaCoverage, hasSpecifiedDiscountAreas, isDiscountAreaScene, resolveDiscountStoreScope } from './limitDiscountScope'
 import { normalizeDiscountQuota, discountProductQuotaErrors, discountQuotaRelaxationError } from './limitDiscountQuota'
+import { LIMIT_DISCOUNT_PAYMENT_METHODS, LIMIT_DISCOUNT_THRESHOLD_MAX, validDiscountThresholdAmount } from './limitDiscountEligibility'
 
 const CHANNEL_IDS = new Set<string>(LIMIT_DISCOUNT_CHANNELS.map((item) => item.id))
 const SCENE_IDS = new Set<string>(LIMIT_DISCOUNT_SCENES.map((item) => item.id))
@@ -41,9 +42,10 @@ const PUBLISHED_LOCKED_FIELDS = [
   'startTime', 'orderTypes', 'timeSlotType', 'timeSlots', 'holidayInactive', 'inactiveRanges',
   'thresholdType', 'thresholdAmount', 'thresholdGoodsScope', 'thresholdProductIds', 'thresholdIncludeTopping',
   'thresholdIncludeCombo', 'thresholdIncludePractice', 'toppingDiscount', 'comboSurchargeDiscount', 'practiceSurchargeDiscount',
+  'paymentLimitType', 'paymentMethodIds', 'paymentCardIds',
   'totalTimesType', 'totalTimes', 'frequencyType', 'frequencyPeriod', 'frequencyTimes',
   'limitTotalPieces', 'totalPieces', 'limitPeriodPieces', 'periodPiecesPeriod', 'periodPieces',
-  'limitOrderPieces', 'orderPieces', 'hitRule', 'activityCode', 'participantUser', 'memberTagIds', 'searchKeyword',
+  'limitOrderPieces', 'orderPieces', 'hitRule', 'activityCode', 'participantUser', 'participantTargetIds', 'memberTagIds', 'searchKeyword',
   'discountMethod', 'goodsScope', 'valueMode', 'discountValue', 'sceneDiscountValues',
 ] as const satisfies readonly (keyof LimitDiscountActivityForm)[]
 
@@ -260,7 +262,7 @@ export function sceneSummary(activity: LimitDiscountActivityForm): string {
 }
 
 export function participantLabel(activity: LimitDiscountActivityForm): string {
-  return LIMIT_DISCOUNT_PARTICIPANTS.find((item) => item.value === activity.participantUser)?.label ?? '-'
+  return promotionParticipantLabel(activity)
 }
 
 export function isProductDiscountSet(activity: Pick<LimitDiscountActivityForm, 'discountMethod'>, item: LimitDiscountProductItem): boolean {
@@ -378,6 +380,9 @@ export function cloneActivity(activity: LimitDiscountActivityForm, perspective: 
     creatorPerspectiveId: perspective.id,
     createdAt: now,
     updatedAt: now,
+    thresholdProductIds: [...activity.thresholdProductIds],
+    paymentMethodIds: [...(activity.paymentMethodIds ?? [])],
+    paymentCardIds: [...(activity.paymentCardIds ?? [])],
     productItems: structuredClone(activity.productItems).map((item) => ({ ...item, quota: normalizeDiscountQuota(item.quota) })),
     activityQuota: normalizeDiscountQuota(activity.activityQuota),
     timeSlots: activity.timeSlots.map((slot) => ({ ...slot, id: `tr-${Date.now()}-${Math.random().toString(36).slice(2, 5)}` })),
@@ -466,10 +471,16 @@ export function collectStepErrors(activity: LimitDiscountActivityForm, step: num
     }
     if (activity.inactiveRanges.length > 10) errors.push('不生效时间段最多 10 个')
     if (activity.thresholdType === 'limited') {
-      if (!(activity.thresholdAmount > 0)) errors.push('请填写消费金额门槛')
+      if (!validDiscountThresholdAmount(activity.thresholdAmount)) errors.push('消费金额门槛须大于等于 0.01 元，最多保留两位小数')
       if (activity.thresholdGoodsScope !== 'all' && activity.thresholdProductIds.length === 0) {
         errors.push(activity.thresholdGoodsScope === 'exclude' ? '请选择排除商品' : '请选择门槛商品')
       }
+      if (activity.thresholdGoodsScope !== 'all' && activity.thresholdProductIds.length > LIMIT_DISCOUNT_THRESHOLD_MAX) {
+        errors.push('门槛商品最多选择 100 个规格')
+      }
+    }
+    if (activity.paymentLimitType === 'limited' && !(activity.paymentMethodIds ?? []).some((id) => LIMIT_DISCOUNT_PAYMENT_METHODS.some((method) => method.id === id))) {
+      errors.push('支付方式限制已开启，请至少选择一种支付方式')
     }
     if (activity.totalTimesType === 'limited' && !positiveInt(activity.totalTimes)) errors.push('用户参与活动总次数须大于 0')
     if (activity.frequencyType === 'limited' && !positiveInt(activity.frequencyTimes)) errors.push('用户参与活动频次须大于 0')
@@ -591,6 +602,9 @@ export function migrateLimitDiscountActivity(raw: Record<string, unknown>): Limi
     storeIds: legacy.storeIds ?? [],
     storeTagIds: legacy.storeTagIds ?? [],
     thresholdProductIds: legacy.thresholdProductIds ?? [],
+    paymentLimitType: legacy.paymentLimitType ?? 'unlimited',
+    paymentMethodIds: legacy.paymentMethodIds ?? [],
+    paymentCardIds: legacy.paymentCardIds ?? [],
     memberTagIds: legacy.memberTagIds ?? [],
     operationLogs: legacy.operationLogs ?? defaults.operationLogs,
   }

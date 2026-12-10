@@ -17,11 +17,6 @@ type MenuItem = {
   children?: { id: string; label: string; navKey?: string }[]
 }
 
-const topModules = [
-  { id: 'brand', label: '品牌管理', active: false },
-  { id: 'marketing', label: '营销管理', active: true },
-]
-
 const sidebarMenus: MenuItem[] = [
   {
     id: 'activities',
@@ -55,11 +50,7 @@ const sidebarMenus: MenuItem[] = [
     icon: 'order',
     children: [{ id: 'order-list', label: '订单查询', navKey: 'orders' }],
   },
-  { id: 'share', label: '共享关系', icon: 'share' },
-  { id: 'control', label: '营销管控', icon: 'control' },
-  { id: 'report', label: '资产报告', icon: 'report' },
-  { id: 'promo', label: '推广管理', icon: 'promo', children: [{ id: 'promo-list', label: '推广列表' }] },
-  { id: 'ad', label: '广告管理', icon: 'ad' },
+
 ]
 
 export function AdminLayout({
@@ -74,42 +65,44 @@ export function AdminLayout({
     activities: true,
     member: true,
     orders: true,
-    promo: false,
+
   })
 
+  const [compact, setCompact] = useState<boolean | null>(null)
+  const [query, setQuery] = useState('')
+  const order = activeKey === 'orders'
+  const matches = sidebarMenus.map(group => ({
+    ...group, children: group.children?.filter(item => (group.label + item.label).includes(query.trim())),
+  })).filter(group => group.children?.length)
   const toggleExpand = (id: string) => {
     setExpanded((prev) => ({ ...prev, [id]: !prev[id] }))
   }
 
   return (
-    <div className="admin">
+    <div className="admin" data-sidebar={query ? "open" : compact === null ? "auto" : compact ? "compact" : "open"}>
       <header className="admin-header">
         <div className="admin-header__left">
           <div className="admin-header__brand">
             <span className="admin-header__brand-dot" aria-hidden />
-            <span className="admin-header__logo">餐饮 2.0</span>
+            <span className="admin-header__logo">企迈 · 餐饮 2.0</span>
           </div>
           <nav className="admin-header__nav" aria-label="一级模块">
-            {topModules.map((mod) => (
-              <button
-                key={mod.id}
-                type="button"
-                className={`admin-header__nav-item ${mod.active ? 'is-active' : ''}`}
-              >
-                {mod.label}
-              </button>
-            ))}
+            <button type="button" className={'admin-header__nav-item' + (!order ? ' is-active' : '')}
+              onClick={() => { if (order) onNavigate?.('bogo') }}>会员与营销</button>
+            <button type="button" className={'admin-header__nav-item' + (order ? ' is-active' : '')}
+              onClick={() => { if (!order) onNavigate?.('orders') }}>订单与评价</button>
           </nav>
         </div>
         <div className="admin-header__right">
           <div className="admin-header__search-wrap">
             <IconSearch />
-            <input className="admin-header__search" placeholder="搜索品牌名称、手机号..." />
+            <input className="admin-header__search" type="search" aria-label="搜索菜单" placeholder="搜索菜单" value={query} onChange={e => setQuery(e.target.value)} onKeyDown={e => {
+              if (e.key === "Enter" && query.trim() && matches[0]?.children?.[0]?.navKey) {
+                onNavigate?.(matches[0].children[0].navKey)
+                setQuery("")
+              }
+            }} />
           </div>
-          <button type="button" className="admin-header__feedback">
-            <IconFeedback />
-            问题反馈
-          </button>
           <button
             type="button"
             className="admin-header__icon-btn"
@@ -119,24 +112,26 @@ export function AdminLayout({
             <IconBell />
             {inboxUnread > 0 && <span className="admin-header__badge">{inboxUnread > 99 ? '99+' : inboxUnread}</span>}
           </button>
-          <button type="button" className="admin-header__icon-btn" aria-label="下载">
-            <IconDownload />
-          </button>
-          <button type="button" className="admin-header__user">
+          <div className="admin-header__user">
             <span className="admin-header__avatar">YYJ</span>
-            <span className="admin-header__username">YYJ</span>
-            <IconChevronDown />
-          </button>
+          </div>
         </div>
       </header>
 
       <div className="admin-body">
         <aside className="admin-sidebar">
-          <div className="admin-sidebar__head">营销管理</div>
+          <div className="admin-sidebar__head">
+            <span>{order ? '订单与评价' : '会员与营销'}</span>
+            <button type="button" className="rail-toggle" aria-label="展开或收起侧栏" title="展开或收起侧栏"
+              onClick={e => { setQuery(''); setCompact((e.currentTarget.closest('aside')?.clientWidth ?? 190) > 80) }}>
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"><rect x="1" y="2" width="14" height="12" rx="2"/><path d="M6 2v12M3 5h1M3 8h1"/></svg>
+            </button>
+          </div>
           <nav className="admin-sidebar__nav" aria-label="营销管理菜单">
-            {sidebarMenus.map((item) => {
+            {!matches.length && <p className="field-hint">未找到相关菜单</p>}
+            {matches.map((item) => {
               const hasChildren = Boolean(item.children?.length)
-              const isOpen = expanded[item.id]
+              const isOpen = !!query || expanded[item.id]
               const hasActiveChild = item.children?.some((c) => c.navKey && c.navKey === activeKey)
 
               return (
@@ -144,7 +139,13 @@ export function AdminLayout({
                   <button
                     type="button"
                     className={`admin-sidebar__item ${hasChildren ? 'has-children' : ''} ${hasActiveChild ? 'is-parent-active' : ''}`}
-                    onClick={() => hasChildren && toggleExpand(item.id)}
+                    title={item.label} aria-label={item.label} aria-expanded={isOpen}
+                    onClick={e => {
+                      if ((e.currentTarget.closest("aside")?.clientWidth ?? 190) < 80) {
+                        setCompact(false)
+                        setExpanded(prev => ({ ...prev, [item.id]: true }))
+                      } else if (!query) toggleExpand(item.id)
+                    }}
                   >
                     <MenuIcon name={item.icon} />
                     <span className="admin-sidebar__label">{item.label}</span>
@@ -161,7 +162,8 @@ export function AdminLayout({
                           key={child.id}
                           type="button"
                           className={`admin-sidebar__sub-item ${child.navKey && child.navKey === activeKey ? 'is-active' : ''}`}
-                          onClick={() => child.navKey && onNavigate?.(child.navKey)}
+                          aria-current={activeKey === child.navKey ? "page" : undefined}
+                          onClick={() => { setQuery(""); if (child.navKey) onNavigate?.(child.navKey) }}
                         >
                           {child.label}
                         </button>
@@ -172,26 +174,15 @@ export function AdminLayout({
               )
             })}
           </nav>
-          <div className="admin-sidebar__footer">
-            <button type="button" className="admin-sidebar__footer-btn" aria-label="消息" onClick={onOpenInbox}>
-              <IconMessage />
-              {inboxUnread > 0 && <span className="admin-sidebar__footer-badge">{inboxUnread > 9 ? '9+' : inboxUnread}</span>}
-            </button>
-            <button type="button" className="admin-sidebar__footer-btn" aria-label="通知" onClick={onOpenInbox}>
-              <IconBell />
-            </button>
-            <button type="button" className="admin-sidebar__footer-btn" aria-label="设置">
-              <IconSettings />
-            </button>
-          </div>
         </aside>
 
-        <main className="admin-main">
+        <main className="admin-main" onScroll={e => e.currentTarget.classList.toggle("is-scrolled", e.currentTarget.scrollTop > 118)}>
           <div className="admin-breadcrumb">
+            <span className="demo-caption">演示环境 · 模拟数据</span>
             {breadcrumbs.map((b, i) => (
-              <span key={b}>
+              <span key={i}>
                 {i > 0 && <span className="admin-breadcrumb__sep">/</span>}
-                {b}
+                {b === '营销管理' ? '会员与营销' : b}
               </span>
             ))}
           </div>
@@ -216,34 +207,6 @@ function MenuIcon({ name }: { name: string }) {
         <path d="M3.5 13c0-2.2 2-3.6 4.5-3.6s4.5 1.4 4.5 3.6" />
       </svg>
     ),
-    share: (
-      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4">
-        <circle cx="4" cy="8" r="2" /><circle cx="12" cy="4" r="2" /><circle cx="12" cy="12" r="2" />
-        <path d="M6 7l4-2M6 9l4 2" />
-      </svg>
-    ),
-    control: (
-      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4">
-        <path d="M8 2v2M8 12v2M2 8h2M12 8h2" />
-        <circle cx="8" cy="8" r="3" />
-      </svg>
-    ),
-    report: (
-      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4">
-        <path d="M3 13V7M7 13V3M11 13V9" />
-      </svg>
-    ),
-    promo: (
-      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4">
-        <path d="M2 8h12M8 2v12" />
-        <circle cx="8" cy="8" r="5.5" />
-      </svg>
-    ),
-    ad: (
-      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4">
-        <rect x="2" y="4" width="12" height="8" rx="1" /><path d="M5 8h6" />
-      </svg>
-    ),
     order: (
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4">
         <rect x="3" y="2" width="10" height="12" rx="1.5" />
@@ -262,13 +225,6 @@ function IconSearch() {
   )
 }
 
-function IconFeedback() {
-  return (
-    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4">
-      <path d="M3 4h10v7H6l-3 2V4z" />
-    </svg>
-  )
-}
 
 function IconBell() {
   return (
@@ -278,35 +234,11 @@ function IconBell() {
   )
 }
 
-function IconDownload() {
-  return (
-    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4">
-      <path d="M8 3v7M5 8l3 3 3-3" /><path d="M3 13h10" />
-    </svg>
-  )
-}
 
 function IconChevronDown() {
   return (
     <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5">
       <path d="M3 4.5l3 3 3-3" />
-    </svg>
-  )
-}
-
-function IconMessage() {
-  return (
-    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4">
-      <path d="M3 4h10v6H6l-3 2V4z" />
-    </svg>
-  )
-}
-
-function IconSettings() {
-  return (
-    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4">
-      <circle cx="8" cy="8" r="2" />
-      <path d="M8 2v1.5M8 12.5V14M2 8h1.5M12.5 8H14M4 4l1 1M11 11l1 1M12 4l-1 1M5 11l-1 1" />
     </svg>
   )
 }

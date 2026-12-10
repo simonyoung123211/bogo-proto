@@ -1,10 +1,9 @@
 import { matchesActivityProductFilters, resolveActivityProducts } from './activityProductSearch'
+import { participantTargetError } from './promotionParticipants'
 import type { ActivityForm, ActivityOperationLog, ActivityStatus, CouponGiftConfig, GiftGroup, ListFilters } from '../types'
-import { PARTICIPANT_USER_OPTIONS, createEmptyActivity, createEmptyCouponGift, createEmptyGiftGroup, DEFAULT_PHYSICAL_GIFT_DISPLAY_TITLE, DEFAULT_STORAGE_COUPON_DISPLAY_TITLE, getCreatorProfile, products, stores } from '../mockData'
+import { createEmptyActivity, createEmptyCouponGift, createEmptyGiftGroup, DEFAULT_PHYSICAL_GIFT_DISPLAY_TITLE, DEFAULT_STORAGE_COUPON_DISPLAY_TITLE, getCreatorProfile, products, stores } from '../mockData'
 
-export function getParticipantUserLabel(activity: Pick<ActivityForm, 'participantUser'>): string {
-  return PARTICIPANT_USER_OPTIONS.find((o) => o.value === activity.participantUser)?.label ?? '-'
-}
+export { promotionParticipantLabel as getParticipantUserLabel } from './promotionParticipants'
 
 export function computePublishStatus(activity: ActivityForm): ActivityStatus {
   const now = Date.now()
@@ -83,15 +82,17 @@ export function withClampedMaxDiscountItemsPerOrder(activity: ActivityForm): Act
   return { ...activity, maxDiscountItemsPerOrder: min }
 }
 
+export function hasGiftStorage(activity: ActivityForm) {
+  return activity.ruleType === 'buyA_getA'
+    ? activity.buyAStorageGift.storageEnabled
+    : activity.giftGroups.some((g) => g.couponGift.storageEnabled)
+}
+
 /** 预览页顶部摘要标签 */
 export function buildActivityPreviewTags(activity: ActivityForm): string[] {
   const tags: string[] = []
   tags.push(activity.ruleType === 'buyA_getA' ? '买A送A' : `买A送B · ${getGiftGroupsSummary(activity)}`)
-
-  const storageOn = activity.ruleType === 'buyA_getA'
-    ? activity.buyAStorageGift.storageEnabled
-    : activity.giftGroups.some((g) => g.couponGift.storageEnabled)
-  tags.push(storageOn ? '已开启赠品寄存' : '未开启赠品寄存')
+  tags.push(hasGiftStorage(activity) ? '已开启赠品寄存' : '未开启赠品寄存')
 
   tags.push(getProductSummary(activity))
   tags.push(getStoreSummary(activity))
@@ -229,6 +230,8 @@ export function validateStep(activity: ActivityForm, step: number): string | nul
     if (new Date(activity.endTime) <= new Date(activity.startTime)) return '结束时间须晚于开始时间'
     const limitErr = validateLimitFields(activity)
     if (limitErr) return limitErr
+    const participantError = participantTargetError(activity)
+    if (participantError) return participantError
     if (activity.ruleType === 'buyA_getA') {
       if (activity.buyAStorageGift.storageEnabled) {
         if (!activity.buyAStorageGift.couponTemplate) {
@@ -242,8 +245,7 @@ export function validateStep(activity: ActivityForm, step: number): string | nul
     if (activity.ruleType === 'buyA_getB') {
       const giftErr = validateGiftGroups(activity.giftGroups)
       if (giftErr) return giftErr
-      const hasStorage = activity.giftGroups.some((g) => g.couponGift.storageEnabled)
-      if (hasStorage) {
+      if (hasGiftStorage(activity)) {
         if (activity.maxStorageCouponsPerOrder < 1 || activity.maxStorageCouponsPerOrder > 50) {
           return '每单最多可发放的寄存券数量须在1-50之间'
         }

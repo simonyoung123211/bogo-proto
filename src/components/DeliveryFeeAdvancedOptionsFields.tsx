@@ -1,5 +1,8 @@
 import { useState } from 'react'
-import { MEMBER_TAG_OPTIONS, PARTICIPANT_USER_OPTIONS } from '../mockData'
+import { MEMBER_TAG_OPTIONS } from '../mockData'
+import { getParticipantUserLabel } from '../utils/deliveryFeeActivity'
+import { DELIVERY_FEE_PARTICIPANT_OPTIONS } from '../utils/promotionParticipants'
+import { PromotionParticipantField } from './PromotionParticipantField'
 import type { DeliveryFeeActivityForm, DisplayToggle } from '../types'
 
 const CODE_MAX = 30
@@ -48,18 +51,10 @@ export function DeliveryFeeAdvancedOptionsFields({ activity, readOnly, onChange 
           </FormRow>
           <FormRow label="参与用户">
             {activity.offerMode === 'by_member_level' ? (
-              <span>仅限活动规则中所选的会员等级</span>
+              <span>由活动规则中的会员等级决定（{getParticipantUserLabel(activity)}）</span>
             ) : (
-              <select
-                className="input input--wide"
-                disabled={readOnly}
-                value={activity.participantUser}
-                onChange={(e) => update('participantUser', e.target.value as DeliveryFeeActivityForm['participantUser'])}
-              >
-                {PARTICIPANT_USER_OPTIONS.map((o) => (
-                  <option key={o.value} value={o.value}>{o.label}</option>
-                ))}
-              </select>
+              <PromotionParticipantField activity={activity} options={DELIVERY_FEE_PARTICIPANT_OPTIONS} disabled={readOnly}
+                onChange={(config) => onChange({ ...activity, ...config })} />
             )}
           </FormRow>
           <FormRow label="打标签">

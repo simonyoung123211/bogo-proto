@@ -1,3 +1,4 @@
+import { useListContext } from '../utils/useListContext'
 import { ActivityListTable } from '../components/ActivityListTable'
 import { RowActionMenu } from '../components/RowActionMenu'
 import { useActivityListClock } from '../utils/activityListTime'
@@ -63,7 +64,7 @@ export function EnterpriseDiscountActivityList({
   onDelete,
   onToast,
 }: EnterpriseDiscountActivityListProps) {
-  const [filters, setFilters] = useState<EnterpriseDiscountListFilters>(EMPTY_FILTERS)
+  const { filters, setFilters } = useListContext<EnterpriseDiscountListFilters>('EnterpriseDiscount', EMPTY_FILTERS)
   const [pauseTarget, setPauseTarget] = useState<EnterpriseDiscountActivityForm | null>(null)
   const [resumeTarget, setResumeTarget] = useState<EnterpriseDiscountActivityForm | null>(null)
   const [voidTarget, setVoidTarget] = useState<string | null>(null)
@@ -89,7 +90,7 @@ export function EnterpriseDiscountActivityList({
   const canDelete = (status: ActivityStatus) => status === 'draft'
 
   return (
-    <div className="page-card page-card--list">
+    <div className="page-card page-card--list promo-list">
       {overdueCount > 0 && (
         <div className="list-alert">
           有 {overdueCount} 个企业员工折扣活动暂停超过 {PAUSE_OVERDUE_MINUTES} 分钟未恢复，企业员工暂时无法享受折扣
@@ -107,12 +108,24 @@ export function EnterpriseDiscountActivityList({
       </header>
 
       <div className="list-chrome">
+        <ActivityListSearchPanel
+          values={filters}
+          resultCount={filtered.length}
+          onChange={(field, value) => setFilters((current) => ({ ...current, [field]: value }))}
+          onReset={() => setFilters(EMPTY_FILTERS)}
+          advancedFilters={createAdvancedSearchChips(filters, EMPTY_FILTERS, [{ key: 'startDate', label: '开始日期' }, { key: 'endDate', label: '结束日期' }], (patch) => setFilters((current) => ({ ...current, ...patch })))}
+          keywordLabel="活动名称 / ID / 企业"
+          keywordPlaceholder="搜索活动名称、ID 或企业名称"
+          advancedFields={<>
+            <div className="filter-item activity-search-panel__dates"><label>活动时间</label><div className="date-range"><input aria-label="活动开始日期" type="date" className="input input--filter" value={filters.startDate} onChange={(event) => setFilters((current) => ({ ...current, startDate: event.target.value }))} /><span>至</span><input aria-label="活动结束日期" type="date" className="input input--filter" value={filters.endDate} onChange={(event) => setFilters((current) => ({ ...current, endDate: event.target.value }))} /></div></div>
+          </>}
+        />
         <div className="status-tabs status-tabs--pill">
           {PRIMARY_STATUS_TABS.map((status) => (
             <button
               key={status}
               type="button"
-              className={`status-tab ${filters.status === status ? 'is-active' : ''}`}
+              aria-pressed={filters.status === status} className={`status-tab ${filters.status === status ? 'is-active' : ''}`}
               onClick={() => setStatusTab(status)}
             >
               {STATUS_LABELS[status]}
@@ -134,22 +147,11 @@ export function EnterpriseDiscountActivityList({
             ))}
           </StatusMoreMenu>
         </div>
-
-        <ActivityListSearchPanel
-          values={filters}
-          resultCount={filtered.length}
-          onChange={(field, value) => setFilters((current) => ({ ...current, [field]: value }))}
-          onReset={() => setFilters(EMPTY_FILTERS)}
-          advancedFilters={createAdvancedSearchChips(filters, EMPTY_FILTERS, [{ key: 'startDate', label: '开始日期' }, { key: 'endDate', label: '结束日期' }], (patch) => setFilters((current) => ({ ...current, ...patch })))}
-          keywordLabel="活动名称 / ID / 企业"
-          keywordPlaceholder="搜索活动名称、ID 或企业名称"
-          advancedFields={<>
-            <div className="filter-item activity-search-panel__dates"><label>活动时间</label><div className="date-range"><input aria-label="活动开始日期" type="date" className="input input--filter" value={filters.startDate} onChange={(event) => setFilters((current) => ({ ...current, startDate: event.target.value }))} /><span>至</span><input aria-label="活动结束日期" type="date" className="input input--filter" value={filters.endDate} onChange={(event) => setFilters((current) => ({ ...current, endDate: event.target.value }))} /></div></div>
-          </>}
-        />
       </div>
 
       <ActivityListTable
+        hasActivities={activities.length > 0}
+        onReset={() => setFilters(EMPTY_FILTERS)}
         activities={filtered}
         now={now}
         onToast={onToast}

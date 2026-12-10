@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useWizardIssue } from '../utils/useWizardIssue'
+import { useEffect, useState } from 'react'
 import { BundlePriceActivityPreview } from '../components/BundlePriceActivityPreview'
 import { BundlePriceAdvancedOptionsFields } from '../components/BundlePriceAdvancedOptionsFields'
 import { BundlePriceBasicInfoFields } from '../components/BundlePriceBasicInfoFields'
@@ -14,7 +15,6 @@ import {
   SceneTickChoices,
   WizardFooterBar,
   WizardStepCards,
-  countStepPendings,
 } from '../components/promoWizardUi'
 import { BUNDLE_PRICE_CHANNELS, BUNDLE_PRICE_ORDER_TYPES, normalizeBundleChannels, normalizeBundleOrderTypes } from '../mockBundlePriceData'
 import { STATUS_LABELS } from '../mockData'
@@ -47,14 +47,10 @@ export function BundlePriceActivityWizard({
 }: BundlePriceActivityWizardProps) {
   const isView = mode === 'view'
   const readOnly = isView
-  const [step, setStep] = useState(isView ? PREVIEW_STEP : 0)
-  const [error, setError] = useState<string | null>(null)
+  const [currentStep, setStep] = useState(isView ? PREVIEW_STEP : 0)
+  const step = isView ? PREVIEW_STEP : currentStep
+  const [error, setError, errorRef] = useWizardIssue(activity, step)
   const [showProductPicker, setShowProductPicker] = useState(false)
-  const errorRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    if (isView) setStep(PREVIEW_STEP)
-  }, [isView])
 
   useEffect(() => {
     if (readOnly) return
@@ -65,10 +61,6 @@ export function BundlePriceActivityWizard({
     if (sameChannels && sameOrderTypes) return
     onChange({ ...activity, channels, orderTypes })
   }, [activity, onChange, readOnly])
-
-  useEffect(() => {
-    if (error) errorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  }, [error])
 
   const update = <K extends keyof BundlePriceActivityForm>(key: K, value: BundlePriceActivityForm[K]) => {
     onChange({ ...activity, [key]: value })
@@ -154,7 +146,7 @@ export function BundlePriceActivityWizard({
           steps={STEPS}
           step={step}
           previewStep={PREVIEW_STEP}
-          pendingCounts={countStepPendings(PREVIEW_STEP, (s) => validateStep(activity, s))}
+          validateStep={(s) => validateStep(activity, s)}
           onGoToStep={goToStep}
         />
       )}
@@ -299,7 +291,7 @@ export function BundlePriceActivityWizard({
               return first?.message ? (
                 <>
                   <span className="wizard-footer__warn">还有配置待完善</span>
-                  <button type="button" className="link-btn" onClick={() => { setError(null); setStep(first.step) }}>
+                  <button type="button" className="link-btn" onClick={() => { setError(first.message); setStep(first.step) }}>
                     {first.message}
                   </button>
                 </>
@@ -321,7 +313,7 @@ export function BundlePriceActivityWizard({
               {step > 0 && <button type="button" className="btn btn--default" onClick={goPrev}>上一步</button>}
               <button type="button" className="btn btn--default" onClick={onSaveDraft}>保存草稿</button>
               {step < PREVIEW_STEP ? (
-                <button type="button" className="btn btn--primary" onClick={goNext}>下一步</button>
+                <button type="button" className="btn btn--next" onClick={goNext}>下一步</button>
               ) : (
                 <button type="button" className="btn btn--primary" onClick={handleSave}>保存</button>
               )}

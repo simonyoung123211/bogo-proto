@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { WizardStepCards } from '../components/promoWizardUi'
+import { useWizardIssue } from '../utils/useWizardIssue'
+import { useRef, useState } from 'react'
 import { MemberPriceActivityPreview } from '../components/MemberPriceActivityPreview'
 import { MemberPriceAdvancedOptionsFields } from '../components/MemberPriceAdvancedOptionsFields'
 import { MemberPriceBasicInfoFields } from '../components/MemberPriceBasicInfoFields'
@@ -47,25 +49,12 @@ export function MemberPriceActivityWizard({
 }: MemberPriceActivityWizardProps) {
   const isView = mode === 'view'
   const readOnly = isView
-  const [step, setStep] = useState(isView ? PREVIEW_STEP : 0)
-  const [error, setError] = useState<string | null>(null)
-  const [previewGroupId, setPreviewGroupId] = useState(activity.groups?.[0]?.id ?? '')
-  const errorRef = useRef<HTMLDivElement>(null)
+  const [currentStep, setStep] = useState(isView ? PREVIEW_STEP : 0)
+  const step = isView ? PREVIEW_STEP : currentStep
+  const [error, setError, errorRef] = useWizardIssue(activity, step)
+  const [chosenGroup, setPreviewGroupId] = useState('')
+  const previewGroupId = activity.groups?.find(g => g.id === chosenGroup)?.id ?? activity.groups?.[0]?.id ?? ''
   const conflictRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    if (isView) setStep(PREVIEW_STEP)
-  }, [isView])
-
-  useEffect(() => {
-    if (error) errorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  }, [error])
-
-  useEffect(() => {
-    const ids = activity.groups?.map((g) => g.id) ?? []
-    if (!ids.length) return
-    if (!ids.includes(previewGroupId)) setPreviewGroupId(ids[0])
-  }, [activity.groups, previewGroupId])
 
   const healthIssues = collectMemberPriceHealthIssues(activity)
   const stepIssueCounts = [0, 1, 2].map((s) => collectMemberPriceStepIssues(activity, s).length)
@@ -139,7 +128,7 @@ export function MemberPriceActivityWizard({
   }
 
   const jumpHealthIssue = (targetStep: number) => {
-    setError(null)
+    setError(healthIssues[0]?.message)
     setStep(targetStep)
   }
 
@@ -158,39 +147,8 @@ export function MemberPriceActivityWizard({
       </div>
 
       {!isView && (
-        <div className="step-shell">
-          <div className="step-full">
-            {STEPS.map((label, i) => {
-              const pending = i < PREVIEW_STEP ? stepIssueCounts[i] : 0
-              const done = i < step
-              const active = i === step
-              const available = i <= step
-              return (
-                <button
-                  key={label}
-                  type="button"
-                  className={`step-card ${done ? 'done' : ''} ${active ? 'active' : ''} ${available ? 'available' : ''}`}
-                  onClick={() => goToStep(i)}
-                  disabled={!available}
-                >
-                  <div className="step-circle">{done ? '✓' : i + 1}</div>
-                  <div className="step-words">
-                    <b>{label}</b>
-                    <small className={pending > 0 && i !== PREVIEW_STEP ? 'pending' : ''}>
-                      {i === PREVIEW_STEP
-                        ? '复核并保存'
-                        : pending > 0
-                          ? `待填 ${pending} 项`
-                          : done || active
-                            ? '已完成'
-                            : '未开始'}
-                    </small>
-                  </div>
-                </button>
-              )
-            })}
-          </div>
-        </div>
+        <WizardStepCards steps={STEPS} step={step} previewStep={PREVIEW_STEP}
+          pendingCounts={stepIssueCounts} onGoToStep={goToStep} />
       )}
 
       <div className="wizard-body">
@@ -355,7 +313,7 @@ export function MemberPriceActivityWizard({
               {step > 0 && <button type="button" className="btn btn--default" onClick={goPrev}>上一步</button>}
               <button type="button" className="btn btn--default" onClick={onSaveDraft}>保存草稿</button>
               {step < PREVIEW_STEP ? (
-                <button type="button" className="btn btn--primary" onClick={goNext}>下一步</button>
+                <button type="button" className="btn btn--next" onClick={goNext}>下一步</button>
               ) : (
                 <button
                   type="button"

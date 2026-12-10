@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useWizardIssue } from '../utils/useWizardIssue'
+import { useState } from 'react'
 import { ActivityPreview } from '../components/ActivityPreview'
 import { AdvancedOptionsFields } from '../components/AdvancedOptionsFields'
 import { BasicInfoFields } from '../components/BasicInfoFields'
@@ -17,7 +18,6 @@ import {
   SceneTickChoices,
   WizardFooterBar,
   WizardStepCards,
-  countStepPendings,
 } from '../components/promoWizardUi'
 import { CHANNELS, ORDER_TYPES, STATUS_LABELS, createEmptyCouponGift, createEmptyGiftGroup, DEFAULT_PHYSICAL_GIFT_DISPLAY_TITLE, DEFAULT_STORAGE_COUPON_DISPLAY_TITLE } from '../mockData'
 import type { ActivityForm, WizardMode } from '../types'
@@ -49,20 +49,12 @@ export function ActivityWizard({
 }: ActivityWizardProps) {
   const isView = mode === 'view'
   const readOnly = isView
-  const [step, setStep] = useState(isView ? PREVIEW_STEP : 0)
-  const [error, setError] = useState<string | null>(null)
+  const [currentStep, setStep] = useState(isView ? PREVIEW_STEP : 0)
+  const step = isView ? PREVIEW_STEP : currentStep
+  const [error, setError, errorRef] = useWizardIssue(activity, step)
   const [showProductPicker, setShowProductPicker] = useState(false)
   const [showGiftProductPicker, setShowGiftProductPicker] = useState(false)
   const [giftPickerGroupIndex, setGiftPickerGroupIndex] = useState(0)
-  const errorRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    if (isView) setStep(PREVIEW_STEP)
-  }, [isView])
-
-  useEffect(() => {
-    if (error) errorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  }, [error])
 
   const update = <K extends keyof ActivityForm>(key: K, value: ActivityForm[K]) => {
     onChange({ ...activity, [key]: value })
@@ -159,7 +151,7 @@ export function ActivityWizard({
           steps={STEPS}
           step={step}
           previewStep={PREVIEW_STEP}
-          pendingCounts={countStepPendings(PREVIEW_STEP, (s) => validateStep(activity, s))}
+          validateStep={(s) => validateStep(activity, s)}
           onGoToStep={goToStep}
         />
       )}
@@ -428,7 +420,7 @@ export function ActivityWizard({
               return first?.message ? (
                 <>
                   <span className="wizard-footer__warn">还有配置待完善</span>
-                  <button type="button" className="link-btn" onClick={() => { setError(null); setStep(first.step) }}>
+                  <button type="button" className="link-btn" onClick={() => { setError(first.message); setStep(first.step) }}>
                     {first.message}
                   </button>
                 </>
@@ -452,7 +444,7 @@ export function ActivityWizard({
               {step > 0 && <button type="button" className="btn btn--default" onClick={goPrev}>上一步</button>}
               <button type="button" className="btn btn--default" onClick={onSaveDraft}>保存草稿</button>
               {step < PREVIEW_STEP ? (
-                <button type="button" className="btn btn--primary" onClick={goNext}>下一步</button>
+                <button type="button" className="btn btn--next" onClick={goNext}>下一步</button>
               ) : (
                 <button type="button" className="btn btn--primary" onClick={onSave}>保存</button>
               )}

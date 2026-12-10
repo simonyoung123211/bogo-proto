@@ -35,6 +35,14 @@ export type DisplayToggle = 'show' | 'hide'
 
 export type ParticipantUser = 'registered_member' | 'all_users'
 
+export type PromotionParticipant = ParticipantUser | 'unconsumed' | 'paid_member' | 'member_level'
+  | 'member_group' | 'stored_value_level' | 'wecom_friend' | 'wecom_group' | 'panorama_tag'
+
+export interface PromotionParticipantConfig {
+  participantUser: PromotionParticipant
+  participantTargetIds: string[]
+}
+
 export interface CouponTemplate {
   id: string
   name: string
@@ -98,7 +106,7 @@ export interface Region {
   name: string
 }
 
-export interface ActivityForm {
+export interface ActivityForm extends PromotionParticipantConfig {
   id: string
   name: string
   /** 点单页展示标题，用户端点单页展示 */
@@ -145,7 +153,6 @@ export interface ActivityForm {
   storeScope: StoreScope
   storeIds: string[]
   shareMutexRelation: ShareMutexRelation
-  participantUser: ParticipantUser
   memberTagId: string
   activityCode: string
   titleDisplay: DisplayToggle
@@ -180,7 +187,7 @@ export interface ListFilters {
   productName: string
   productId: string
   activityCode: string
-  participantUser: ParticipantUser | 'all'
+  participantUser: PromotionParticipant | 'all'
   status: ActivityStatus | 'all'
   ruleType: RuleType | 'all'
   startDate: string
@@ -474,7 +481,7 @@ export type MultiItemDiscountHitRule =
   | 'every_m_highest'
   | 'every_m_lowest'
 
-export interface MultiItemActivityForm {
+export interface MultiItemActivityForm extends PromotionParticipantConfig {
   id: string
   name: string
   title: string
@@ -516,7 +523,6 @@ export interface MultiItemActivityForm {
   storeScope: StoreScope
   storeIds: string[]
   shareMutexRelation: ShareMutexRelation
-  participantUser: ParticipantUser
   memberTagId: string
   activityCode: string
   titleDisplay: DisplayToggle
@@ -537,7 +543,7 @@ export interface MultiItemListFilters {
   productName: string
   productId: string
   activityCode: string
-  participantUser: ParticipantUser | 'all'
+  participantUser: PromotionParticipant | 'all'
   status: ActivityStatus | 'all'
   ruleType: MultiItemRuleType | 'all'
   discountMethod: DiscountMethod | 'all'
@@ -561,7 +567,7 @@ export interface FullReductionTier {
   discountValue: number
 }
 
-export interface FullReductionActivityForm {
+export interface FullReductionActivityForm extends PromotionParticipantConfig {
   id: string
   name: string
   title: string
@@ -596,7 +602,6 @@ export interface FullReductionActivityForm {
   storeScope: StoreScope
   storeIds: string[]
   shareMutexRelation: ShareMutexRelation
-  participantUser: ParticipantUser
   memberTagId: string
   activityCode: string
   titleDisplay: DisplayToggle
@@ -657,7 +662,7 @@ export interface DeliveryFeeCityRuleGroup extends DeliveryFeeOfferRule {
   cityIds: string[]
 }
 
-export interface DeliveryFeeActivityForm extends DeliveryFeeOfferRule {
+export interface DeliveryFeeActivityForm extends DeliveryFeeOfferRule, PromotionParticipantConfig {
   id: string
   name: string
   title: string
@@ -699,7 +704,6 @@ export interface DeliveryFeeActivityForm extends DeliveryFeeOfferRule {
   storeScope: StoreScope
   storeIds: string[]
   shareMutexRelation: ShareMutexRelation
-  participantUser: ParticipantUser
   memberTagId: string
   activityCode: string
   titleDisplay: DisplayToggle
@@ -1257,7 +1261,7 @@ export type BundlePriceConditionMode = 'cyclic' | 'tiered'
 /** 件数凑够后，按售价决定哪些商品进入打包价 */
 export type BundlePriceHitRule = 'high_to_low' | 'low_to_high'
 
-export interface BundlePriceActivityForm {
+export interface BundlePriceActivityForm extends PromotionParticipantConfig {
   id: string
   name: string
   title: string
@@ -1293,7 +1297,6 @@ export interface BundlePriceActivityForm {
   storeScope: StoreScope
   storeIds: string[]
   shareMutexRelation: ShareMutexRelation
-  participantUser: ParticipantUser
   memberTagId: string
   activityCode: string
   titleDisplay: DisplayToggle
@@ -1328,9 +1331,6 @@ export type LimitDiscountGoodsScope = 'all' | 'include' | 'exclude'
 
 /** 参与门店方式，含门店标签正反选 */
 export type LimitDiscountStoreMode = 'all' | 'include' | 'exclude' | 'tag_include' | 'tag_exclude'
-
-/** 限时折扣参与用户 */
-export type LimitDiscountParticipant = 'all_users' | 'registered_member' | 'unconsumed' | 'paid_member'
 
 /** 门槛商品范围 */
 export type LimitDiscountThresholdGoods = 'all' | 'exclude' | 'include'
@@ -1368,7 +1368,7 @@ export interface LimitDiscountProductItem {
   }
 }
 
-export interface LimitDiscountActivityForm {
+export interface LimitDiscountActivityForm extends PromotionParticipantConfig {
   id: string
   name: string
   title: string
@@ -1389,6 +1389,11 @@ export interface LimitDiscountActivityForm {
   thresholdIncludeTopping: boolean
   thresholdIncludeCombo: boolean
   thresholdIncludePractice: boolean
+  /** 限制时，订单须使用所选支付方式才可享受活动优惠。 */
+  paymentLimitType: LimitType
+  paymentMethodIds: string[]
+  /** 礼品卡实体卡模板，不含具体用户卡号。 */
+  paymentCardIds: string[]
   toppingDiscount: 'no' | 'yes'
   comboSurchargeDiscount: 'no' | 'yes'
   practiceSurchargeDiscount: 'no' | 'yes'
@@ -1407,7 +1412,6 @@ export interface LimitDiscountActivityForm {
   hitRule: DiscountHitRule
   activityCode: string
   shareMutexRelation: ShareMutexRelation
-  participantUser: LimitDiscountParticipant
   titleDisplay: DisplayToggle
   goodsLabelDisplay: DisplayToggle
   memberTagIds: string[]

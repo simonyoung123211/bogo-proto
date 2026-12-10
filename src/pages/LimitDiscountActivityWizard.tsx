@@ -1,3 +1,4 @@
+import { useWizardIssue } from '../utils/useWizardIssue'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { LimitDiscountConfigReview, limitDiscountTimeSummary } from '../components/LimitDiscountConfigReview'
 import { LimitDiscountConflicts, type DiscountConflictActivityActions } from '../components/LimitDiscountConflicts'
@@ -33,15 +34,16 @@ interface Props {
 
 const STEPS = ['基础信息与规则', '参与门店', '商品与优惠', '提交保存']
 const PREVIEW_STEP = STEPS.length - 1
-type TimeField = 'start' | 'end' | 'cycle'
+type FocusField = 'start' | 'end' | 'cycle' | 'advanced'
 
 export function LimitDiscountActivityWizard({
   activity, activities, perspectiveName, focusEndTime, startAtStoreScope, returnedFromConflict,
   conflictOriginName, conflictActivityActions, onRecheckConflicts, onChange, onCancel, onSaveDraft, onSave,
 }: Props) {
   const [step, setStep] = useState(returnedFromConflict ? PREVIEW_STEP : startAtStoreScope ? 1 : 0)
-  const [errors, setErrors] = useState<string[]>([])
-  const [focusTime, setFocusTime] = useState<TimeField | null>(focusEndTime ? 'end' : null)
+  const [error, reportIssue, errorRef] = useWizardIssue(activity, step, false)
+  const setErrors = (messages: string[]) => reportIssue(messages[0])
+  const [focusField, setFocusField] = useState<FocusField | null>(focusEndTime ? 'end' : null)
   const [repairMessage, setRepairMessage] = useState(returnedFromConflict ? '已重新校验冲突' : '')
   const wizardRef = useRef<HTMLDivElement>(null)
   const saved = activities.find(({ id }) => id === activity.id)
@@ -66,17 +68,19 @@ export function LimitDiscountActivityWizard({
 
   useEffect(() => {
     const root = wizardRef.current
-    if (step === 0 && focusTime) {
-      const label = focusTime === 'start' ? '开始时间' : '结束时间'
-      const selector = focusTime === 'cycle' ? '#ld-activity-cycle input:checked' : `button[aria-label="${label}"]`
-      const field = root?.querySelector<HTMLElement>(selector)
+    if (step === 0 && focusField) {
+      const selectors: Record<FocusField, string> = {
+        start: 'button[aria-label="开始时间"]', end: 'button[aria-label="结束时间"]',
+        cycle: '#ld-activity-cycle input:checked', advanced: '[data-advanced-options]',
+      }
+      const field = root?.querySelector<HTMLElement>(selectors[focusField])
       field?.focus({ preventScroll: true })
       field?.scrollIntoView({ block: 'center' })
-      if (focusTime !== 'cycle') field?.click()
+      if (focusField === 'start' || focusField === 'end') field?.click()
     } else {
       root?.scrollIntoView({ block: 'start' })
     }
-  }, [step, focusTime])
+  }, [step, focusField])
 
   function toggleList(key: 'channels' | 'orderTypes', id: string) {
     if (published && (key === 'orderTypes' || published.channels.includes(id))) return
@@ -84,8 +88,8 @@ export function LimitDiscountActivityWizard({
     onChange({ ...activity, [key]: list.includes(id) ? list.filter((item) => item !== id) : [...list, id] })
   }
 
-  function goTo(target: number, focusDate: TimeField | null = null) {
-    setFocusTime(focusDate)
+  function goTo(target: number, focus: FocusField | null = null) {
+    setFocusField(focus)
     if (target !== PREVIEW_STEP) setRepairMessage('')
     for (let index = step; index < target; index++) {
       if (errorsByStep[index].length) {
@@ -144,7 +148,7 @@ export function LimitDiscountActivityWizard({
           {(step === 0 || step === PREVIEW_STEP) && <DiscountPhonePreview activity={activity} />}
           <div className="wizard-content">
             {savedChanged && <div className="alert-banner alert-banner--warning" role="alert">活动已发生变化，请返回后重新打开</div>}
-            {errors.length > 0 && <div className="form-error" role="alert">{errors[0]}</div>}
+            {error && <div ref={errorRef} className="form-error" role="alert">{error}</div>}
             {step === 0 && (
               <div className="wizard-step wizard-step--animate">
                 {published && <div className="alert-banner alert-banner--info">活动已发布。已投放渠道只能新增，开始时间、业务场景和资格规则已锁定。</div>}
@@ -166,7 +170,7 @@ export function LimitDiscountActivityWizard({
                   </PromoFormRow>
                 </PromoSection>
                 <PromoSection title="基础信息">
-                  <LimitDiscountRuleFields activity={activity} published={published} onChange={onChange} />
+                  <LimitDiscountRuleFields activity={activity} published={published} openAdvanced={focusField === 'advanced'} onChange={onChange} />
                 </PromoSection>
               </div>
             )}
@@ -216,8 +220,8 @@ export function LimitDiscountActivityWizard({
       <WizardFooterBar isView={false}
         health={firstIncomplete >= 0 ? (
           <>
-            <span className="wizard-footer__warn">还有配置待完善</span>
-            <button type="button" className="link-btn" onClick={() => { setErrors([]); setStep(firstIncomplete) }}>
+            <span className="wizard-footer__warn">还有 {errorsByStep.flat().length} 项待完善</span>
+            <button type="button" className="link-btn" onClick={() => { setFocusField(null); setErrors(errorsByStep[firstIncomplete]); setStep(firstIncomplete) }}>
               {errorsByStep[firstIncomplete][0]}
             </button>
           </>
@@ -237,7 +241,7 @@ export function LimitDiscountActivityWizard({
             {step > 0 && <button type="button" className="btn btn--default" onClick={() => goTo(step - 1)}>上一步</button>}
             {canSaveDraft && <button type="button" className="btn btn--default" onClick={onSaveDraft}>保存至草稿</button>}
             {step < PREVIEW_STEP ? (
-              <button type="button" className="btn btn--primary" onClick={() => goTo(step + 1)}>下一步</button>
+              <button type="button" className="btn btn--next" onClick={() => goTo(step + 1)}>下一步</button>
             ) : (
               <button type="button" className="btn btn--primary" disabled={savedChanged || conflicts.length > 0} onClick={handleSave}>
                 {editingConflict ? '保存并返回' : '保存'}
@@ -261,6 +265,7 @@ function DiscountPhonePreview({ activity }: { activity: LimitDiscountActivityFor
   const showTitle = activity.titleDisplay === 'show' && Boolean(activity.title || activity.name)
   return (
     <aside className="ld-phone mp-aside" aria-label="点单页预览">
+      <div className="preview-heading">点单预览 <span>示例价格，以结算为准</span></div>
       <div className="ld-phone__bar"><span>10:46</span><span>5G</span></div>
       <div className="ld-phone__store">门店名称<span>距您 1.7km</span></div>
       <div className="ld-phone__tabs">
@@ -280,9 +285,12 @@ function DiscountPhonePreview({ activity }: { activity: LimitDiscountActivityFor
           {activity.description && <p>{activity.description}</p>}
         </div>
       )}
+      <div className="preview-category">活动商品 <span>展示前 3 款</span></div>
       <div className="ld-phone__goods">
+        {!previewProducts.length && <p className="field-hint">选择商品后在这里预览</p>}
         {previewProducts.map((product) => (
           <div key={product.id} className="ld-phone__good">
+            <span className="product-sample" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M3 17h18M5 15a7 7 0 0 1 14 0M12 8V5M10 5h4M5 20h14"/></svg></span>
             <div>
               <strong>{product.name}</strong>
               {activity.goodsLabelDisplay === 'show' && activity.goodsLabel && <em>{activity.goodsLabel}</em>}

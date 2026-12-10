@@ -1,3 +1,4 @@
+import { useListContext } from '../utils/useListContext'
 import { ActivityListTable } from '../components/ActivityListTable'
 import { RowActionMenu } from '../components/RowActionMenu'
 import { useActivityListClock } from '../utils/activityListTime'
@@ -54,7 +55,7 @@ const PAGE_SIZE = 10
 
 export function LimitDiscountActivityList(props: LimitDiscountActivityListProps) {
   const { activities, perspective, onPerspectiveChange, onCreate, onView, onViewParticipation, onViewAllParticipation, onEdit, onCopy, onPublish, onPause, onResume, onDemoSetPausedMinutes, onVoid, onDelete, onToast } = props
-  const [filters, setFilterState] = useState<LimitDiscountListFilters>(EMPTY_FILTERS)
+  const { filters, setFilters: setFilterState, page, setPage } = useListContext<LimitDiscountListFilters>('LimitDiscount' + perspective.id, EMPTY_FILTERS)
   const [pauseTarget, setPauseTarget] = useState<LimitDiscountActivityForm | null>(null)
   const [resumeTarget, setResumeTarget] = useState<LimitDiscountActivityForm | null>(null)
   const [voidTarget, setVoidTarget] = useState<string | null>(null)
@@ -64,12 +65,10 @@ export function LimitDiscountActivityList(props: LimitDiscountActivityListProps)
   const [statusMoreOpen, setStatusMoreOpen] = useState(false)
   const [helpOpen, setHelpOpen] = useState(false)
   const [logTarget, setLogTarget] = useState<LimitDiscountActivityForm | null>(null)
-  const [page, setPage] = useState(1)
   const now = useActivityListClock(activities)
 
   function setFilters(next: SetStateAction<LimitDiscountListFilters>) {
     setFilterState(next)
-    setPage(1)
     closeMenu()
   }
 
@@ -87,7 +86,7 @@ export function LimitDiscountActivityList(props: LimitDiscountActivityListProps)
 
   if (activities.length === 0) {
     return (
-      <div className="page-card page-card--list">
+      <div className="page-card page-card--list promo-list">
         <div className="table-empty-state" style={{ padding: '48px 24px' }}>
           <p className="table-empty-state__title">还没有创建过限时折扣活动</p>
           <p className="table-empty-state__desc">限时折扣用来对单品打折、减价或设特惠价，在指定时间段和门店范围内生效，顾客下单时自动抵扣，无需领券。适合清库存、拉新品、错峰促销。</p>
@@ -98,12 +97,7 @@ export function LimitDiscountActivityList(props: LimitDiscountActivityListProps)
   }
 
   return (
-    <div className="page-card page-card--list">
-      <div className="list-info-banner">
-        限时折扣对参与商品按折扣、减价或指定价格优惠。优惠力度在「商品与优惠」中设置，全部商品共用一套，指定商品可逐个设置。
-        <button type="button" className="link-btn" onClick={() => setHelpOpen((v) => !v)}>了解更多</button>
-      </div>
-      {helpOpen && <p className="field-hint">活动库存留空表示不限量。特价高于门店售价时不生效，按门店售价执行。件数限制开启后，按优惠商品命中规则决定优先优惠高价或低价商品。</p>}
+    <div className="page-card page-card--list promo-list">
       {overdueCount > 0 && (
         <div className="alert-banner alert-banner--danger">
           <span>有 {overdueCount} 个限时折扣活动暂停超过 {PAUSE_OVERDUE_MINUTES} 分钟未恢复，顾客暂时无法参与</span>
@@ -111,7 +105,7 @@ export function LimitDiscountActivityList(props: LimitDiscountActivityListProps)
         </div>
       )}
       <header className="list-page-header list-page-header--compact limit-discount-list-header">
-        <h1 className="list-page-header__title">限时折扣</h1>
+        <div className="promo-title-group"><h1 className="list-page-header__title">限时折扣</h1><button type="button" className="promo-help" aria-expanded={helpOpen} onClick={() => setHelpOpen(!helpOpen)}>玩法说明 ⓘ</button></div>
         <div className="list-page-header__actions">
           <ActivityPerspectivePicker
             options={LIMIT_DISCOUNT_PERSPECTIVES}
@@ -125,21 +119,8 @@ export function LimitDiscountActivityList(props: LimitDiscountActivityListProps)
           <button type="button" className="btn btn--primary" onClick={onCreate}>新建活动</button>
         </div>
       </header>
+      {helpOpen && <div className="list-info-banner">在「商品与优惠」设置折扣、减价或特惠价。全部商品共用一套优惠，指定商品可逐个设置。库存留空不限量，特价高于门店售价时按门店售价执行。开启件数限制后，可优先优惠高价或低价商品。</div>}
       <div className="list-chrome">
-        <div className="status-tabs status-tabs--pill">
-          {PRIMARY_STATUS_TABS.map((status) => (
-            <button key={status} type="button" className={`status-tab ${filters.status === status ? 'is-active' : ''}`} onClick={() => setFilters((f) => ({ ...f, status }))}>
-              {STATUS_LABELS[status]}<span className="status-tab__count">{statusCounts[status] ?? 0}</span>
-            </button>
-          ))}
-          <StatusMoreMenu open={statusMoreOpen} active={isMoreStatusActive} activeLabel={isMoreStatusActive ? STATUS_LABELS[filters.status] : '更多状态'} activeCount={isMoreStatusActive ? statusCounts[filters.status] : undefined} onToggle={() => setStatusMoreOpen((v) => !v)} onClose={() => setStatusMoreOpen(false)}>
-            {MORE_STATUS_TABS.map((status) => (
-              <button key={status} type="button" className={filters.status === status ? 'is-active' : ''} onClick={() => { setFilters((f) => ({ ...f, status })); setStatusMoreOpen(false) }}>
-                {STATUS_LABELS[status]}<span className="status-more-menu__count">{statusCounts[status] ?? 0}</span>
-              </button>
-            ))}
-          </StatusMoreMenu>
-        </div>
         <ActivityListSearchPanel
           values={filters}
           resultCount={filtered.length}
@@ -157,8 +138,24 @@ export function LimitDiscountActivityList(props: LimitDiscountActivityListProps)
             </div>
           </>}
         />
+        <div className="status-tabs status-tabs--pill">
+          {PRIMARY_STATUS_TABS.map((status) => (
+            <button key={status} type="button" aria-pressed={filters.status === status} className={`status-tab ${filters.status === status ? 'is-active' : ''}`} onClick={() => setFilters((f) => ({ ...f, status }))}>
+              {STATUS_LABELS[status]}<span className="status-tab__count">{statusCounts[status] ?? 0}</span>
+            </button>
+          ))}
+          <StatusMoreMenu open={statusMoreOpen} active={isMoreStatusActive} activeLabel={isMoreStatusActive ? STATUS_LABELS[filters.status] : '更多状态'} activeCount={isMoreStatusActive ? statusCounts[filters.status] : undefined} onToggle={() => setStatusMoreOpen((v) => !v)} onClose={() => setStatusMoreOpen(false)}>
+            {MORE_STATUS_TABS.map((status) => (
+              <button key={status} type="button" className={filters.status === status ? 'is-active' : ''} onClick={() => { setFilters((f) => ({ ...f, status })); setStatusMoreOpen(false) }}>
+                {STATUS_LABELS[status]}<span className="status-more-menu__count">{statusCounts[status] ?? 0}</span>
+              </button>
+            ))}
+          </StatusMoreMenu>
+        </div>
       </div>
       <ActivityListTable
+        hasActivities={activities.length > 0}
+        onReset={() => setFilters(EMPTY_FILTERS)}
         activities={pageRows}
         now={now}
         onToast={onToast}

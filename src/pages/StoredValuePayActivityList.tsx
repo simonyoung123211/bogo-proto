@@ -1,3 +1,4 @@
+import { useListContext } from '../utils/useListContext'
 import { ActivityListTable, ActivityScopeLink as SnapshotLink } from '../components/ActivityListTable'
 import { RowActionMenu } from '../components/RowActionMenu'
 import { useActivityListClock } from '../utils/activityListTime'
@@ -75,7 +76,7 @@ export function StoredValuePayActivityList({
   onDelete,
   onToast,
 }: StoredValuePayActivityListProps) {
-  const [filters, setFilters] = useState<StoredValuePayListFilters>(EMPTY_FILTERS)
+  const { filters, setFilters, page, setPage } = useListContext<StoredValuePayListFilters>('StoredValuePay', EMPTY_FILTERS)
   const [pauseTarget, setPauseTarget] = useState<StoredValuePayActivityForm | null>(null)
   const [resumeTarget, setResumeTarget] = useState<StoredValuePayActivityForm | null>(null)
   const [voidTarget, setVoidTarget] = useState<string | null>(null)
@@ -85,7 +86,6 @@ export function StoredValuePayActivityList({
   const [helpOpen, setHelpOpen] = useState(false)
   const [logTarget, setLogTarget] = useState<StoredValuePayActivityForm | null>(null)
   const [snapshotTarget, setSnapshotTarget] = useState<{ activity: StoredValuePayActivityForm; type: MemberPriceScopeSnapshotType } | null>(null)
-  const [page, setPage] = useState(1)
   const [enableRowAnim, setEnableRowAnim] = useState(true)
 
   useEffect(() => {
@@ -102,7 +102,6 @@ export function StoredValuePayActivityList({
   const rangeStart = filtered.length === 0 ? 0 : (currentPage - 1) * PAGE_SIZE + 1
   const rangeEnd = Math.min(currentPage * PAGE_SIZE, filtered.length)
 
-  useEffect(() => { setPage(1) }, [filters])
 
   const statusCounts = useMemo(() => countActivitiesByStatus(activities, filters), [activities, filters])
 
@@ -139,11 +138,7 @@ export function StoredValuePayActivityList({
   }
 
   return (
-    <div className="page-card page-card--list">
-      <div className="list-info-banner">
-        顾客使用储值余额支付时可享受专享折扣、立减或一口价；须满足活动配置的支付参与规则。
-        <button type="button" className="link-btn">了解更多</button>
-      </div>
+    <div className="page-card page-card--list promo-list">
 
       {overdueCount > 0 && (
         <div className="alert-banner alert-banner--danger">
@@ -177,30 +172,6 @@ export function StoredValuePayActivityList({
       </header>
 
       <div className="list-chrome">
-        <div className="status-tabs status-tabs--pill">
-          {PRIMARY_STATUS_TABS.map((s) => (
-            <button key={s} type="button" className={`status-tab ${filters.status === s ? 'is-active' : ''}`} onClick={() => setStatusTab(s)}>
-              {STATUS_LABELS[s]}
-              <span className="status-tab__count">{statusCounts[s]}</span>
-            </button>
-          ))}
-          <StatusMoreMenu
-            open={statusMoreOpen}
-            active={isMoreStatusActive}
-            activeLabel={isMoreStatusActive ? STATUS_LABELS[filters.status] : '更多状态'}
-            activeCount={isMoreStatusActive ? statusCounts[filters.status as ActivityStatus] : undefined}
-            onToggle={() => setStatusMoreOpen((v) => !v)}
-            onClose={() => setStatusMoreOpen(false)}
-          >
-            {MORE_STATUS_TABS.map((s) => (
-              <button key={s} type="button" className={filters.status === s ? 'is-active' : ''} onClick={() => setStatusTab(s)}>
-                {STATUS_LABELS[s]}
-                <span className="status-more-menu__count">{statusCounts[s]}</span>
-              </button>
-            ))}
-          </StatusMoreMenu>
-        </div>
-
         <ActivityListSearchPanel
           values={filters}
           resultCount={filtered.length}
@@ -248,9 +219,34 @@ export function StoredValuePayActivityList({
               </div>
           </>}
         />
+        <div className="status-tabs status-tabs--pill">
+          {PRIMARY_STATUS_TABS.map((s) => (
+            <button key={s} type="button" aria-pressed={filters.status === s} className={`status-tab ${filters.status === s ? 'is-active' : ''}`} onClick={() => setStatusTab(s)}>
+              {STATUS_LABELS[s]}
+              <span className="status-tab__count">{statusCounts[s]}</span>
+            </button>
+          ))}
+          <StatusMoreMenu
+            open={statusMoreOpen}
+            active={isMoreStatusActive}
+            activeLabel={isMoreStatusActive ? STATUS_LABELS[filters.status] : '更多状态'}
+            activeCount={isMoreStatusActive ? statusCounts[filters.status as ActivityStatus] : undefined}
+            onToggle={() => setStatusMoreOpen((v) => !v)}
+            onClose={() => setStatusMoreOpen(false)}
+          >
+            {MORE_STATUS_TABS.map((s) => (
+              <button key={s} type="button" className={filters.status === s ? 'is-active' : ''} onClick={() => setStatusTab(s)}>
+                {STATUS_LABELS[s]}
+                <span className="status-more-menu__count">{statusCounts[s]}</span>
+              </button>
+            ))}
+          </StatusMoreMenu>
+        </div>
       </div>
 
       <ActivityListTable
+        hasActivities={activities.length > 0}
+        onReset={() => setFilters(EMPTY_FILTERS)}
         activities={pageRows}
         now={now}
         onToast={onToast}

@@ -1,9 +1,11 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { useEffect, useId, useRef, type ReactNode, type RefObject } from 'react'
 import { sceneLabel } from '../utils/limitDiscountActivity'
 
-export function LimitDiscountRuleDialog({ title, description, children, footer, onClose, onApply }: {
+export function LimitDiscountRuleDialog({ title, description, className, initialFocusRef, children, footer, onClose, onApply }: {
   title: string
   description?: string
+  className?: string
+  initialFocusRef?: RefObject<HTMLElement | null>
   children: ReactNode
   footer: ReactNode
   onClose: () => void
@@ -16,14 +18,15 @@ export function LimitDiscountRuleDialog({ title, description, children, footer, 
     const dialog = ref.current
     const trigger = document.activeElement
     dialog?.showModal()
+    initialFocusRef?.current?.focus({ preventScroll: true })
     return () => {
       dialog?.close()
       if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus({ preventScroll: true })
     }
-  }, [])
+  }, [initialFocusRef])
 
   return (
-    <dialog className="modal ld-rule-dialog" ref={ref} aria-labelledby={titleId}
+    <dialog className={`modal ld-rule-dialog${className ? ` ${className}` : ''}`} ref={ref} aria-labelledby={titleId}
       onCancel={(event) => { event.preventDefault(); onClose() }}
       onClick={(event) => { if (event.target === event.currentTarget) onClose() }}>
       <form className="ld-rule-dialog__form" noValidate onSubmit={(event) => { event.preventDefault(); onApply?.() }}>

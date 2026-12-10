@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useWizardIssue } from '../utils/useWizardIssue'
+import { useEffect, useState } from 'react'
 import { MemberPriceProductConfig } from '../components/MemberPriceProductConfig'
 import { PaidMemberPriceActivityPreview } from '../components/PaidMemberPriceActivityPreview'
 import { PaidMemberPriceAdvancedOptionsFields } from '../components/PaidMemberPriceAdvancedOptionsFields'
@@ -13,7 +14,6 @@ import {
   SceneTickChoices,
   WizardFooterBar,
   WizardStepCards,
-  countStepPendings,
 } from '../components/promoWizardUi'
 import { CHANNELS, ORDER_TYPES } from '../mockData'
 import { PAID_MEMBER_PRICE_STATUS_LABELS } from '../mockPaidMemberPriceData'
@@ -64,9 +64,9 @@ export function PaidMemberPriceActivityWizard({
   const readOnly = isView
   const canDraft = !isView && (mode === 'create' || mode === 'copy' || activity.status === 'draft')
   const primaryActionLabel = canDraft ? '发布' : '保存'
-  const [step, setStep] = useState(isView ? PREVIEW_STEP : (initialStep ?? 0))
-  const [error, setError] = useState<string | null>(null)
-  const errorRef = useRef<HTMLDivElement>(null)
+  const [currentStep, setStep] = useState(isView ? PREVIEW_STEP : (initialStep ?? 0))
+  const step = isView ? PREVIEW_STEP : currentStep
+  const [error, setError, errorRef] = useWizardIssue(activity, step)
 
   // 进行中的活动只能改展示类字段，价格与资格类字段需先暂停
   const ruleLocked = !isView && isRuleLocked(activity.status)
@@ -80,14 +80,6 @@ export function PaidMemberPriceActivityWizard({
     return () => window.clearInterval(timer)
   }, [activity.status])
   const pauseInfo = getPauseInfo(activity, now)
-
-  useEffect(() => {
-    if (isView) setStep(PREVIEW_STEP)
-  }, [isView])
-
-  useEffect(() => {
-    if (error) errorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  }, [error])
 
   const update = <K extends keyof PaidMemberPriceActivityForm>(
     key: K,
@@ -181,7 +173,7 @@ export function PaidMemberPriceActivityWizard({
           steps={STEPS}
           step={step}
           previewStep={PREVIEW_STEP}
-          pendingCounts={countStepPendings(PREVIEW_STEP, (s) => validateStep(activity, s, cards))}
+          validateStep={(s) => validateStep(activity, s, cards)}
           onGoToStep={goToStep}
         />
       )}
@@ -294,7 +286,7 @@ export function PaidMemberPriceActivityWizard({
               return first?.message ? (
                 <>
                   <span className="wizard-footer__warn">还有配置待完善</span>
-                  <button type="button" className="link-btn" onClick={() => { setError(null); setStep(first.step) }}>
+                  <button type="button" className="link-btn" onClick={() => { setError(first.message); setStep(first.step) }}>
                     {first.message}
                   </button>
                 </>
@@ -320,7 +312,7 @@ export function PaidMemberPriceActivityWizard({
                 <button type="button" className="btn btn--default" onClick={onSaveDraft}>保存草稿</button>
               )}
               {step < PREVIEW_STEP ? (
-                <button type="button" className="btn btn--primary" onClick={goNext}>下一步</button>
+                <button type="button" className="btn btn--next" onClick={goNext}>下一步</button>
               ) : (
                 <button type="button" className="btn btn--primary" onClick={onSave}>{primaryActionLabel}</button>
               )}

@@ -1,3 +1,4 @@
+import { useListContext } from '../utils/useListContext'
 import { ActivityListTable } from '../components/ActivityListTable'
 import { RowActionMenu } from '../components/RowActionMenu'
 import { useActivityListClock } from '../utils/activityListTime'
@@ -58,14 +59,13 @@ export function DeliveryFeeActivityList({
   onDelete,
   onToast,
 }: DeliveryFeeActivityListProps) {
-  const [filters, setFilters] = useState<DeliveryFeeListFilters>(EMPTY_FILTERS)
+  const { filters, setFilters, page, setPage } = useListContext<DeliveryFeeListFilters>('DeliveryFee', EMPTY_FILTERS)
   const [voidTarget, setVoidTarget] = useState<string | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null)
   const [openMenuId, setOpenMenuId] = useState<string | null>(null)
   const [statusMoreOpen, setStatusMoreOpen] = useState(false)
   const [helpOpen, setHelpOpen] = useState(false)
   const [logTarget, setLogTarget] = useState<DeliveryFeeActivityForm | null>(null)
-  const [page, setPage] = useState(1)
   const now = useActivityListClock(activities)
   const [enableRowAnim, setEnableRowAnim] = useState(true)
 
@@ -81,7 +81,6 @@ export function DeliveryFeeActivityList({
   const rangeStart = filtered.length === 0 ? 0 : (currentPage - 1) * PAGE_SIZE + 1
   const rangeEnd = Math.min(currentPage * PAGE_SIZE, filtered.length)
 
-  useEffect(() => { setPage(1) }, [filters])
 
   const statusCounts = useMemo(() => countActivitiesByStatus(activities, filters), [activities, filters])
   const ruleModeCounts = useMemo(() => {
@@ -109,11 +108,7 @@ export function DeliveryFeeActivityList({
   const canDelete = (s: ActivityStatus) => s === 'draft'
 
   return (
-    <div className="page-card page-card--list">
-      <div className="list-info-banner">
-        减配送费针对订单配送费/运费减免；勾选门店快递后可配置收货城市，指定城市时不可同时勾选外卖。
-        <button type="button" className="link-btn">了解更多</button>
-      </div>
+    <div className="page-card page-card--list promo-list">
 
       <header className="list-page-header list-page-header--compact">
         <div className="list-page-header__main">
@@ -131,30 +126,6 @@ export function DeliveryFeeActivityList({
       </header>
 
       <div className="list-chrome">
-        <div className="status-tabs status-tabs--pill">
-          {PRIMARY_STATUS_TABS.map((s) => (
-            <button key={s} type="button" className={`status-tab ${filters.status === s ? 'is-active' : ''}`} onClick={() => setStatusTab(s)}>
-              {STATUS_LABELS[s]}
-              <span className="status-tab__count">{statusCounts[s]}</span>
-            </button>
-          ))}
-          <StatusMoreMenu
-            open={statusMoreOpen}
-            active={isMoreStatusActive}
-            activeLabel={isMoreStatusActive ? STATUS_LABELS[filters.status] : '更多状态'}
-            activeCount={isMoreStatusActive ? statusCounts[filters.status as ActivityStatus] : undefined}
-            onToggle={() => setStatusMoreOpen((v) => !v)}
-            onClose={() => setStatusMoreOpen(false)}
-          >
-            {MORE_STATUS_TABS.map((s) => (
-              <button key={s} type="button" className={filters.status === s ? 'is-active' : ''} onClick={() => setStatusTab(s)}>
-                {STATUS_LABELS[s]}
-                <span className="status-more-menu__count">{statusCounts[s]}</span>
-              </button>
-            ))}
-          </StatusMoreMenu>
-        </div>
-
         <ActivityListSearchPanel
           values={filters}
           resultCount={filtered.length}
@@ -195,9 +166,34 @@ export function DeliveryFeeActivityList({
               </div>
           </>}
         />
+        <div className="status-tabs status-tabs--pill">
+          {PRIMARY_STATUS_TABS.map((s) => (
+            <button key={s} type="button" aria-pressed={filters.status === s} className={`status-tab ${filters.status === s ? 'is-active' : ''}`} onClick={() => setStatusTab(s)}>
+              {STATUS_LABELS[s]}
+              <span className="status-tab__count">{statusCounts[s]}</span>
+            </button>
+          ))}
+          <StatusMoreMenu
+            open={statusMoreOpen}
+            active={isMoreStatusActive}
+            activeLabel={isMoreStatusActive ? STATUS_LABELS[filters.status] : '更多状态'}
+            activeCount={isMoreStatusActive ? statusCounts[filters.status as ActivityStatus] : undefined}
+            onToggle={() => setStatusMoreOpen((v) => !v)}
+            onClose={() => setStatusMoreOpen(false)}
+          >
+            {MORE_STATUS_TABS.map((s) => (
+              <button key={s} type="button" className={filters.status === s ? 'is-active' : ''} onClick={() => setStatusTab(s)}>
+                {STATUS_LABELS[s]}
+                <span className="status-more-menu__count">{statusCounts[s]}</span>
+              </button>
+            ))}
+          </StatusMoreMenu>
+        </div>
       </div>
 
       <ActivityListTable
+        hasActivities={activities.length > 0}
+        onReset={() => setFilters(EMPTY_FILTERS)}
         activities={pageRows}
         now={now}
         onToast={onToast}

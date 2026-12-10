@@ -14,7 +14,8 @@ import {
   SKU_THRESHOLD_LABELS,
   createEmptyMultiItemActivity,
 } from '../mockMultiItemData'
-import { PARTICIPANT_USER_OPTIONS, getCreatorProfile, products, stores } from '../mockData'
+import { getCreatorProfile, products, stores } from '../mockData'
+import { participantTargetError } from './promotionParticipants'
 import { createOperationLog, formatActivityDateTime, maskPhone } from './activity'
 
 export { MULTI_ITEM_RULE_LABELS, DISCOUNT_METHOD_LABELS, SKU_THRESHOLD_LABELS }
@@ -182,9 +183,7 @@ export function getActivityStores(activity: MultiItemActivityForm) {
   return stores.filter((s) => activity.storeIds.includes(s.id))
 }
 
-export function getParticipantUserLabel(activity: MultiItemActivityForm): string {
-  return PARTICIPANT_USER_OPTIONS.find((o) => o.value === activity.participantUser)?.label ?? '-'
-}
+export { promotionParticipantLabel as getParticipantUserLabel } from './promotionParticipants'
 
 export function formatCreatorDisplay(activity: MultiItemActivityForm) {
   const phone = activity.creatorPhone || getCreatorProfile(activity.creator).phone
@@ -299,6 +298,7 @@ export function validateStep(activity: MultiItemActivityForm, step: number): str
     if (ruleErr) return ruleErr
     const limitErr = validateLimitFields(activity)
     if (limitErr) return limitErr
+    return participantTargetError(activity)
   }
   if (step === 1) {
     if (activity.storeScope !== 'all' && activity.storeIds.length === 0) {

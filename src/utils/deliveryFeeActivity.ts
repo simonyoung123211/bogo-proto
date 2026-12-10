@@ -20,7 +20,8 @@ import {
   createDefaultTiers,
   createEmptyDeliveryFeeActivity,
 } from '../mockDeliveryFeeData'
-import { MEMBER_LEVELS, PARTICIPANT_USER_OPTIONS, getCreatorProfile, stores } from '../mockData'
+import { MEMBER_LEVELS, getCreatorProfile, stores } from '../mockData'
+import { DELIVERY_FEE_PARTICIPANT_OPTIONS, participantTargetError, promotionParticipantLabel } from './promotionParticipants'
 import { createOperationLog, formatActivityDateTime, maskPhone } from './activity'
 import { matchesActivityProductFilters, resolveActivityProducts } from './activityProductSearch'
 
@@ -108,6 +109,7 @@ export function cloneActivity(activity: DeliveryFeeActivityForm): DeliveryFeeAct
   const profile = getCreatorProfile('10086')
   const now = formatActivityDateTime()
   const copy: DeliveryFeeActivityForm = JSON.parse(JSON.stringify(activity))
+  if (copy.participantUser === 'all_users') copy.participantUser = 'registered_member'
   copy.id = `DF${Date.now()}`
   copy.name = `${activity.name}-副本`
   copy.status = 'draft'
@@ -309,7 +311,7 @@ export function validateStep(activity: DeliveryFeeActivityForm, step: number): s
     if (activity.participationFrequencyType === 'limited' && activity.participationFrequencyLimit < 1) {
       return '用户参与活动频次须大于0'
     }
-    return null
+    return activity.offerMode === 'by_member_level' ? null : participantTargetError(activity, DELIVERY_FEE_PARTICIPANT_OPTIONS)
   }
   if (step === 1) {
     if (activity.storeScope !== 'all' && activity.storeIds.length === 0) {
@@ -557,7 +559,7 @@ export function getParticipantUserLabel(activity: DeliveryFeeActivityForm): stri
   if (activity.offerMode === 'by_member_level') {
     return getMemberLevelOffers(activity).map(({ label }) => label).join('、') || '尚未选择等级'
   }
-  return PARTICIPANT_USER_OPTIONS.find((o) => o.value === activity.participantUser)?.label ?? '-'
+  return promotionParticipantLabel(activity, DELIVERY_FEE_PARTICIPANT_OPTIONS)
 }
 
 export function getChannelSummary(activity: DeliveryFeeActivityForm): string {

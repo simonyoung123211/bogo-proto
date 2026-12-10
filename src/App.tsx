@@ -1,3 +1,5 @@
+import { EditorLeaveDialog } from './components/EditorLeaveDialog'
+import { useEditorGuard } from './utils/useEditorGuard'
 import { useCallback, useEffect, useState } from 'react'
 import { Toast, inferToastType, type ToastType } from './components/Toast'
 import { AdminLayout } from './layout/AdminLayout'
@@ -68,6 +70,7 @@ import type {
   StoredValuePayActivityForm,
 } from './types'
 import { appendActivityLog, cloneActivity, computePublishStatus, formatActivityDateTime } from './utils/activity'
+import { participantTargetError } from './utils/promotionParticipants'
 import {
   isExpired,
   isPausedExpired,
@@ -173,6 +176,7 @@ import {
 } from './utils/inbox'
 import { InboxDrawer } from './components/InboxDrawer'
 import './styles.css'
+import './merchant.css'
 
 type DiscountBlockedAction = { label: '发布' | '启用'; activityId: string }
 type LimitDiscountWizardView = Extract<PageView, { type: 'limit-discount-wizard' }>
@@ -212,16 +216,6 @@ function App() {
   const [discountBlock, setDiscountBlock] = useState<DiscountBlockedAction | null>(null)
   const [discountConflictOrigin, setDiscountConflictOrigin] = useState<DiscountConflictOrigin | null>(null)
 
-  useEffect(() => {
-    const followHistory = () => {
-      const route = readActivityListQuery(window.location.search)
-      setView(route && 'view' in route ? route.view : { type: 'list' })
-      setDiscountConflictOrigin(null)
-      setDiscountBlock(null)
-    }
-    window.addEventListener('popstate', followHistory)
-    return () => window.removeEventListener('popstate', followHistory)
-  }, [])
 
   const openActivitySettings = (type: SettingsActivityType) => {
     writeActivityListQuery(type)
@@ -837,6 +831,8 @@ function App() {
   const handlePublishFromList = (id: string) => {
     const activity = activities.find((a) => a.id === id)
     if (!activity) return
+    const error = participantTargetError(activity)
+    if (error) return showToast(error)
     upsert(appendActivityLog(
       { ...activity, status: computePublishStatus(activity) },
       '发布活动',
@@ -849,6 +845,8 @@ function App() {
   const handleMultiItemPublishFromList = (id: string) => {
     const activity = multiItemActivities.find((a) => a.id === id)
     if (!activity) return
+    const error = participantTargetError(activity)
+    if (error) return showToast(error)
     upsertMultiItem(appendMultiItemLog(
       { ...activity, status: computeMultiItemPublishStatus(activity) },
       '发布活动',
@@ -902,6 +900,8 @@ function App() {
   const handleBundlePricePublishFromList = (id: string) => {
     const activity = bundlePriceActivities.find((a) => a.id === id)
     if (!activity) return
+    const error = participantTargetError(activity)
+    if (error) return showToast(error)
     upsertBundlePrice(appendBundlePriceLog(
       { ...activity, status: computeBundlePricePublishStatus(activity) },
       '发布活动',
@@ -1447,6 +1447,7 @@ function App() {
     showToast('草稿保存成功')
     setView({ type: 'list' })
     setDraft(null)
+    return true
   }
 
   const handleMultiItemSaveDraft = () => {
@@ -1459,6 +1460,7 @@ function App() {
     showToast('草稿保存成功')
     setView({ type: 'multi-item-list' })
     setMultiItemDraft(null)
+    return true
   }
 
   const handleMemberPriceSaveDraft = () => {
@@ -1471,6 +1473,7 @@ function App() {
     showToast('草稿保存成功')
     setView({ type: 'member-price-list' })
     setMemberPriceDraft(null)
+    return true
   }
 
   const handleMemberPriceEditStockFromConflict = (id: string, options?: { saveDraftFirst?: boolean }) => {
@@ -1502,6 +1505,7 @@ function App() {
     showToast('草稿保存成功')
     setView({ type: 'stored-value-pay-list' })
     setStoredValuePayDraft(null)
+    return true
   }
 
   const handleEnterpriseDiscountSaveDraft = () => {
@@ -1514,6 +1518,7 @@ function App() {
     showToast('草稿保存成功')
     setView({ type: 'enterprise-discount-list' })
     setEnterpriseDiscountDraft(null)
+    return true
   }
 
   const handleBundlePriceSaveDraft = () => {
@@ -1526,6 +1531,7 @@ function App() {
     showToast('草稿保存成功')
     setView({ type: 'bundle-price-list' })
     setBundlePriceDraft(null)
+    return true
   }
 
   const handleLimitDiscountSaveDraft = () => {
@@ -1553,6 +1559,7 @@ function App() {
     upsertLimitDiscount(saved)
     showToast('草稿保存成功')
     leaveLimitDiscountEdit(draft.id)
+    return true
   }
 
   const handleFullReductionSaveDraft = () => {
@@ -1565,6 +1572,7 @@ function App() {
     showToast('草稿保存成功')
     setView({ type: 'full-reduction-list' })
     setFullReductionDraft(null)
+    return true
   }
 
   const handleDeliveryFeeSaveDraft = () => {
@@ -1577,6 +1585,7 @@ function App() {
     showToast('草稿保存成功')
     setView({ type: 'delivery-fee-list' })
     setDeliveryFeeDraft(null)
+    return true
   }
 
   /**
@@ -1826,6 +1835,7 @@ function App() {
     ))
     showToast('草稿已保存')
     closePaidMemberPriceWizard()
+    return true
   }
 
   /** 发布草稿，或保存已发布活动的编辑 */
@@ -1990,7 +2000,7 @@ function App() {
     showToast('权益已删除')
   }
 
-  const handleNavigate = (key: string) => {
+  const clearEditors = () => {
     setDraft(null)
     setMultiItemDraft(null)
     setMemberPriceDraft(null)
@@ -2003,6 +2013,10 @@ function App() {
     setFullReductionDraft(null)
     setDeliveryFeeDraft(null)
     setPaidMemberPriceDraft(null)
+  }
+
+  const handleNavigate = (key: string) => {
+    clearEditors()
     writeActivityListQuery(activityListTypeForNav(key))
     if (key === 'orders') {
       setView({ type: 'order-list' })
@@ -2233,14 +2247,45 @@ function App() {
               ? ['营销管理', '促销活动', '买1送1', view.mode === 'create' ? '新建活动' : view.mode === 'view' ? '查看活动' : '编辑活动']
               : ['营销管理', '促销活动', '买1送1']
 
+  const editors = {
+    'wizard': { draft: draft, save: handleSaveDraft },
+    'multi-item-wizard': { draft: multiItemDraft, save: handleMultiItemSaveDraft },
+    'member-price-wizard': { draft: memberPriceDraft, save: handleMemberPriceSaveDraft },
+    'stored-value-pay-wizard': { draft: storedValuePayDraft, save: handleStoredValuePaySaveDraft },
+    'enterprise-discount-wizard': { draft: enterpriseDiscountDraft, save: handleEnterpriseDiscountSaveDraft },
+    'bundle-price-wizard': { draft: bundlePriceDraft, save: handleBundlePriceSaveDraft },
+    'limit-discount-wizard': { draft: limitDiscountDraft, save: handleLimitDiscountSaveDraft },
+    'full-reduction-wizard': { draft: fullReductionDraft, save: handleFullReductionSaveDraft },
+    'delivery-fee-wizard': { draft: deliveryFeeDraft, save: handleDeliveryFeeSaveDraft },
+    'paid-member-price-wizard': { draft: paidMemberPriceDraft, save: handlePaidMemberPriceSaveDraft },
+  }
+  const editor = 'mode' in view && view.mode !== 'view' && Object.hasOwn(editors, view.type)
+    ? editors[view.type as keyof typeof editors] : undefined
+  const guard = useEditorGuard(editor?.draft ?? null, view.type + ('mode' in view ? view.mode : ''),
+    !!discountConflictOrigin && 'draft' in discountConflictOrigin, () => {
+      const route = readActivityListQuery(window.location.search)
+      setView(route && 'view' in route ? route.view : { type: 'list' })
+      clearEditors()
+    })
+  const saveAndLeave = () => {
+    const save = () => {
+      if (editor?.save()) guard.pending?.afterSave?.()
+      guard.stay()
+    }
+    if (view.type === 'limit-discount-wizard') withLimitDiscountLock(save)
+    else save()
+  }
+
   return (
     <AdminLayout
       breadcrumbs={breadcrumbs}
       activeKey={activeKey}
-      onNavigate={handleNavigate}
+      onNavigate={key => guard.requestLeave(() => handleNavigate(key), true)}
       inboxUnread={inboxUnread}
       onOpenInbox={() => setInboxOpen(true)}
     >
+      {guard.pending && <EditorLeaveDialog onStay={guard.stay} onDiscard={guard.discard}
+        nested={guard.pending.nested} onSave={guard.canSave ? saveAndLeave : undefined} />}
       <InboxDrawer
         open={inboxOpen}
         messages={inboxMessages}
@@ -2248,7 +2293,10 @@ function App() {
         onClose={() => setInboxOpen(false)}
         onOpenActivity={(activityId) => {
           setInboxOpen(false)
-          handleView(activityId)
+          guard.requestLeave(() => {
+            clearEditors()
+            handleView(activityId)
+          }, true)
         }}
         onMarkRead={(id) => {
           persistInbox(inboxMessages.map((m) => (m.id === id ? { ...m, read: true } : m)))
@@ -2401,7 +2449,7 @@ function App() {
           mode={view.mode}
           initialStep={view.step}
           onChange={setPaidMemberPriceDraft}
-          onCancel={closePaidMemberPriceWizard}
+          onCancel={() => guard.requestLeave(closePaidMemberPriceWizard)}
           onSaveDraft={handlePaidMemberPriceSaveDraft}
           onSave={handlePaidMemberPriceSave}
           onSwitchToEdit={() => setView({ type: 'paid-member-price-wizard', mode: 'edit', from: view.from })}
@@ -2600,6 +2648,7 @@ function App() {
         />
       ) : view.type === 'limit-discount-list' ? (
         <LimitDiscountActivityList
+          key={limitDiscountPerspective.id}
           activities={limitDiscountActivities}
           perspective={limitDiscountPerspective}
           onPerspectiveChange={setLimitDiscountPerspective}
@@ -2634,7 +2683,7 @@ function App() {
           activity={draft}
           mode={view.type === 'wizard' ? view.mode : 'create'}
           onChange={setDraft}
-          onCancel={() => { setView({ type: 'list' }); setDraft(null) }}
+          onCancel={() => guard.requestLeave(() => { setView({ type: 'list' }); setDraft(null) })}
           onSaveDraft={handleSaveDraft}
           onSave={handleSave}
           onSwitchToEdit={view.type === 'wizard' && view.mode === 'view' ? () => setView({ type: 'wizard', mode: 'edit' }) : undefined}
@@ -2645,7 +2694,7 @@ function App() {
           activity={multiItemDraft}
           mode={view.type === 'multi-item-wizard' ? view.mode : 'create'}
           onChange={setMultiItemDraft}
-          onCancel={() => { setView({ type: 'multi-item-list' }); setMultiItemDraft(null) }}
+          onCancel={() => guard.requestLeave(() => { setView({ type: 'multi-item-list' }); setMultiItemDraft(null) })}
           onSaveDraft={handleMultiItemSaveDraft}
           onSave={handleMultiItemSave}
           onSwitchToEdit={view.type === 'multi-item-wizard' && view.mode === 'view' ? () => setView({ type: 'multi-item-wizard', mode: 'edit' }) : undefined}
@@ -2657,7 +2706,7 @@ function App() {
           activities={memberPriceActivities}
           mode={view.type === 'member-price-wizard' ? view.mode : 'create'}
           onChange={setMemberPriceDraft}
-          onCancel={() => { setView({ type: 'member-price-list' }); setMemberPriceDraft(null) }}
+          onCancel={() => guard.requestLeave(() => { setView({ type: 'member-price-list' }); setMemberPriceDraft(null) })}
           onSaveDraft={handleMemberPriceSaveDraft}
           onSave={handleMemberPriceSave}
           onSwitchToEdit={view.type === 'member-price-wizard' && view.mode === 'view' ? () => setView({ type: 'member-price-wizard', mode: 'edit' }) : undefined}
@@ -2669,7 +2718,7 @@ function App() {
           activity={storedValuePayDraft}
           mode={view.type === 'stored-value-pay-wizard' ? view.mode : 'create'}
           onChange={setStoredValuePayDraft}
-          onCancel={() => { setView({ type: 'stored-value-pay-list' }); setStoredValuePayDraft(null) }}
+          onCancel={() => guard.requestLeave(() => { setView({ type: 'stored-value-pay-list' }); setStoredValuePayDraft(null) })}
           onSaveDraft={handleStoredValuePaySaveDraft}
           onSave={handleStoredValuePaySave}
           onSwitchToEdit={view.type === 'stored-value-pay-wizard' && view.mode === 'view' ? () => setView({ type: 'stored-value-pay-wizard', mode: 'edit' }) : undefined}
@@ -2680,7 +2729,7 @@ function App() {
           activity={enterpriseDiscountDraft}
           mode={view.type === 'enterprise-discount-wizard' ? view.mode : 'create'}
           onChange={setEnterpriseDiscountDraft}
-          onCancel={() => { setView({ type: 'enterprise-discount-list' }); setEnterpriseDiscountDraft(null) }}
+          onCancel={() => guard.requestLeave(() => { setView({ type: 'enterprise-discount-list' }); setEnterpriseDiscountDraft(null) })}
           onSaveDraft={handleEnterpriseDiscountSaveDraft}
           onSave={handleEnterpriseDiscountSave}
           onSwitchToEdit={view.type === 'enterprise-discount-wizard' && view.mode === 'view' ? () => setView({ type: 'enterprise-discount-wizard', mode: 'edit' }) : undefined}
@@ -2691,7 +2740,7 @@ function App() {
           activity={fullReductionDraft}
           mode={view.type === 'full-reduction-wizard' ? view.mode : 'create'}
           onChange={setFullReductionDraft}
-          onCancel={() => { setView({ type: 'full-reduction-list' }); setFullReductionDraft(null) }}
+          onCancel={() => guard.requestLeave(() => { setView({ type: 'full-reduction-list' }); setFullReductionDraft(null) })}
           onSaveDraft={handleFullReductionSaveDraft}
           onSave={handleFullReductionSave}
           onSwitchToEdit={view.type === 'full-reduction-wizard' && view.mode === 'view' ? () => setView({ type: 'full-reduction-wizard', mode: 'edit' }) : undefined}
@@ -2702,7 +2751,7 @@ function App() {
           activity={bundlePriceDraft}
           mode={view.type === 'bundle-price-wizard' ? view.mode : 'create'}
           onChange={setBundlePriceDraft}
-          onCancel={() => { setView({ type: 'bundle-price-list' }); setBundlePriceDraft(null) }}
+          onCancel={() => guard.requestLeave(() => { setView({ type: 'bundle-price-list' }); setBundlePriceDraft(null) })}
           onSaveDraft={handleBundlePriceSaveDraft}
           onSave={handleBundlePriceSave}
           onSwitchToEdit={view.type === 'bundle-price-wizard' && view.mode === 'view' ? () => setView({ type: 'bundle-price-wizard', mode: 'edit' }) : undefined}
@@ -2722,7 +2771,7 @@ function App() {
           conflictActivityActions={discountConflictActions}
           onRecheckConflicts={refreshLimitDiscountActivities}
           onChange={setLimitDiscountDraft}
-          onCancel={() => leaveLimitDiscountEdit(limitDiscountDraft.id)}
+          onCancel={() => guard.requestLeave(() => leaveLimitDiscountEdit(limitDiscountDraft.id))}
           onSaveDraft={() => withLimitDiscountLock(handleLimitDiscountSaveDraft)}
           onSave={() => withLimitDiscountLock(handleLimitDiscountSave)}
         />
@@ -2731,7 +2780,7 @@ function App() {
           activity={deliveryFeeDraft}
           mode={view.type === 'delivery-fee-wizard' ? view.mode : 'create'}
           onChange={setDeliveryFeeDraft}
-          onCancel={() => { setView({ type: 'delivery-fee-list' }); setDeliveryFeeDraft(null) }}
+          onCancel={() => guard.requestLeave(() => { setView({ type: 'delivery-fee-list' }); setDeliveryFeeDraft(null) })}
           onSaveDraft={handleDeliveryFeeSaveDraft}
           onSave={handleDeliveryFeeSave}
           onSwitchToEdit={view.type === 'delivery-fee-wizard' && view.mode === 'view' ? () => setView({ type: 'delivery-fee-wizard', mode: 'edit' }) : undefined}

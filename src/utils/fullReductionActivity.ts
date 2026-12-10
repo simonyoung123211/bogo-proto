@@ -17,7 +17,8 @@ import {
   createDefaultTier,
   createEmptyFullReductionActivity,
 } from '../mockFullReductionData'
-import { PARTICIPANT_USER_OPTIONS, getCreatorProfile, products, stores } from '../mockData'
+import { getCreatorProfile, products, stores } from '../mockData'
+import { promotionParticipantLabel } from './promotionParticipants'
 import { createOperationLog, formatActivityDateTime, maskPhone } from './activity'
 
 export { THRESHOLD_TYPE_LABELS, DISCOUNT_TYPE_LABELS, FULL_REDUCTION_DINER_ORDER_TYPES, DINER_ORDER_TYPE_IDS }
@@ -144,7 +145,7 @@ export function getActivityStores(activity: FullReductionActivityForm) {
 }
 
 export function getParticipantUserLabel(activity: FullReductionActivityForm): string {
-  return PARTICIPANT_USER_OPTIONS.find((o) => o.value === activity.participantUser)?.label ?? '-'
+  return promotionParticipantLabel(activity)
 }
 
 export function formatCreatorDisplay(activity: FullReductionActivityForm) {

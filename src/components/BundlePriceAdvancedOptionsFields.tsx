@@ -1,5 +1,7 @@
 import { useState } from 'react'
-import { MEMBER_TAG_OPTIONS, PARTICIPANT_USER_OPTIONS } from '../mockData'
+import { MEMBER_TAG_OPTIONS } from '../mockData'
+import { promotionParticipantLabel } from '../utils/promotionParticipants'
+import { PromotionParticipantField } from './PromotionParticipantField'
 import type { BundlePriceActivityForm, DisplayToggle } from '../types'
 
 const CODE_MAX = 30
@@ -37,11 +39,8 @@ export function BundlePriceAdvancedOptionsFields({ activity, readOnly, onChange 
             </div>
           </FormRow>
           <FormRow label="参与用户">
-            <select className="input input--wide" disabled={readOnly} value={activity.participantUser} onChange={(e) => update('participantUser', e.target.value as BundlePriceActivityForm['participantUser'])}>
-              {PARTICIPANT_USER_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>{o.label}</option>
-              ))}
-            </select>
+            <PromotionParticipantField activity={activity} disabled={readOnly}
+              onChange={(config) => onChange({ ...activity, ...config })} />
           </FormRow>
           <FormRow label="打标签">
             <select className="input input--wide" disabled={readOnly} value={activity.memberTagId} onChange={(e) => update('memberTagId', e.target.value)}>
@@ -95,7 +94,7 @@ function FormRow({ label, children }: { label: string; children: React.ReactNode
 export function formatBundlePriceAdvancedPreview(activity: BundlePriceActivityForm) {
   return {
     shareLabel: activity.shareMutexRelation === 'share_all' ? '全部活动/券共享' : '全部活动/券互斥',
-    userLabel: PARTICIPANT_USER_OPTIONS.find((o) => o.value === activity.participantUser)?.label ?? '-',
+    userLabel: promotionParticipantLabel(activity),
     tagLabel: MEMBER_TAG_OPTIONS.find((o) => o.value === activity.memberTagId)?.label || '未设置',
     display: (v: DisplayToggle) => (v === 'show' ? '展示' : '不展示'),
   }

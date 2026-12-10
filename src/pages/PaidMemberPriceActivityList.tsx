@@ -1,3 +1,4 @@
+import { useListContext } from '../utils/useListContext'
 import { ActivityListTable, ActivityScopeLink as SnapshotLink } from '../components/ActivityListTable'
 import { RowActionMenu } from '../components/RowActionMenu'
 import { useActivityListClock } from '../utils/activityListTime'
@@ -98,7 +99,7 @@ export function PaidMemberPriceActivityList({
   onGoToCards,
   onToast,
 }: PaidMemberPriceActivityListProps) {
-  const [filters, setFilters] = useState<PaidMemberPriceListFilters>(EMPTY_FILTERS)
+  const { filters, setFilters, page, setPage } = useListContext<PaidMemberPriceListFilters>('PaidMemberPrice', EMPTY_FILTERS)
   const [pauseTarget, setPauseTarget] = useState<PaidMemberPriceActivityForm | null>(null)
   const [resumeTarget, setResumeTarget] = useState<PaidMemberPriceActivityForm | null>(null)
   const [voidTarget, setVoidTarget] = useState<PaidMemberPriceActivityForm | null>(null)
@@ -107,7 +108,6 @@ export function PaidMemberPriceActivityList({
   const [helpOpen, setHelpOpen] = useState(false)
   const [logTarget, setLogTarget] = useState<PaidMemberPriceActivityForm | null>(null)
   const [snapshotTarget, setSnapshotTarget] = useState<{ activity: PaidMemberPriceActivityForm; type: MemberPriceScopeSnapshotType } | null>(null)
-  const [page, setPage] = useState(1)
   const now = useActivityListClock(activities)
 
   const filtered = useMemo(
@@ -122,7 +122,6 @@ export function PaidMemberPriceActivityList({
 
   const updateFilters: typeof setFilters = (value) => {
     setFilters(value)
-    setPage(1)
   }
 
   const statusCounts = useMemo(
@@ -152,12 +151,7 @@ export function PaidMemberPriceActivityList({
     cards.find((c) => c.id === activity.cardTemplateId)
 
   return (
-    <div className="page-card page-card--list">
-      <div className="list-info-banner">
-        付费会员价与付费权益卡中的「付费会员价权益」强关联，无活动起止时间，卡上架后自动生效。
-        大范围调整规则时，请先新建草稿配齐，再作废旧活动并发布新活动。
-        <button type="button" className="link-btn" onClick={onGoToCards}>管理付费权益卡</button>
-      </div>
+    <div className="page-card page-card--list promo-list">
 
       {overdueCount > 0 && (
         <div className="alert-banner alert-banner--danger">
@@ -199,15 +193,6 @@ export function PaidMemberPriceActivityList({
       </header>
 
       <div className="list-chrome">
-        <div className="status-tabs status-tabs--pill">
-          {STATUS_TABS.map((s) => (
-            <button key={s} type="button" className={`status-tab ${filters.status === s ? 'is-active' : ''}`} onClick={() => setStatusTab(s)}>
-              {PAID_MEMBER_PRICE_STATUS_LABELS[s]}
-              <span className="status-tab__count">{statusCounts[s]}</span>
-            </button>
-          ))}
-        </div>
-
         <ActivityListSearchPanel
           values={filters}
           resultCount={filtered.length}
@@ -259,9 +244,19 @@ export function PaidMemberPriceActivityList({
               </div>
           </>}
         />
+        <div className="status-tabs status-tabs--pill">
+          {STATUS_TABS.map((s) => (
+            <button key={s} type="button" aria-pressed={filters.status === s} className={`status-tab ${filters.status === s ? 'is-active' : ''}`} onClick={() => setStatusTab(s)}>
+              {PAID_MEMBER_PRICE_STATUS_LABELS[s]}
+              <span className="status-tab__count">{statusCounts[s]}</span>
+            </button>
+          ))}
+        </div>
       </div>
 
       <ActivityListTable
+        hasActivities={activities.length > 0}
+        onReset={() => setFilters(EMPTY_FILTERS)}
         activities={pageRows}
         now={now}
         onToast={onToast}

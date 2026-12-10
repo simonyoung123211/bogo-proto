@@ -1,6 +1,24 @@
 import type { ActivityOperationLog, ActivityPerspective, LimitDiscountActivityForm, LimitDiscountProductItem, LimitDiscountTimeRange } from './types'
 import { getLegacyLimitDiscountPerspective } from './mockActivityPerspectives'
-import { getCreatorProfile } from './mockData'
+import { getCreatorProfile, PHYSICAL_CARDS } from './mockData'
+
+// 限时折扣的大名单演示数据，保留既有模板 ID，供历史活动回显。
+function createDiscountCardTemplates() {
+  const cities = ['上海', '杭州', '南京', '苏州', '宁波', '合肥', '北京', '天津', '深圳', '广州', '成都', '重庆', '武汉', '长沙', '西安', '厦门', '福州', '青岛', '郑州', '昆明']
+  const series = ['企业团购', '员工福利', '会员回馈', '节庆礼赠', '周年纪念', '春季尝鲜', '夏日畅饮', '中秋团圆', '新年礼遇', '校园餐饮']
+  const samples: typeof PHYSICAL_CARDS = []
+  for (const city of cities) {
+    for (const name of series) {
+      for (const amount of [50, 100, 200, 300, 500]) {
+        const id = `LK-${String(samples.length + 1).padStart(4, '0')}`
+        samples.push({ id, label: `${city} · ${name}卡 · ${amount}元` })
+      }
+    }
+  }
+  return [...PHYSICAL_CARDS, ...samples]
+}
+
+export const DISCOUNT_CARD_TEMPLATES = createDiscountCardTemplates()
 
 function formatDateTime(d: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0')
@@ -52,13 +70,6 @@ export const LIMIT_DISCOUNT_STORE_TAGS = [
   { id: 'campus', label: '学校店' },
 ] as const
 
-export const LIMIT_DISCOUNT_PARTICIPANTS = [
-  { value: 'all_users' as const, label: '全部用户', hint: '包含已授权和未授权的用户' },
-  { value: 'registered_member' as const, label: '已注册会员', hint: '所有已授权手机号码的用户。若可通过活动页面参与，可授权后参与' },
-  { value: 'unconsumed' as const, label: '未消费用户', hint: '未产生过消费的用户，也未存在待支付的订单，含未授权手机号的用户（可授权后参与）' },
-  { value: 'paid_member' as const, label: '付费会员', hint: '存在未过期的付费权益卡会员' },
-]
-
 export const WEEKDAY_OPTIONS = [
   { value: 1, label: '周一' },
   { value: 2, label: '周二' },
@@ -107,6 +118,9 @@ export function createEmptyLimitDiscountActivity(perspective?: ActivityPerspecti
     thresholdIncludeTopping: true,
     thresholdIncludeCombo: true,
     thresholdIncludePractice: true,
+    paymentLimitType: 'unlimited',
+    paymentMethodIds: [],
+    paymentCardIds: [],
     toppingDiscount: 'no',
     comboSurchargeDiscount: 'no',
     practiceSurchargeDiscount: 'no',
@@ -126,6 +140,7 @@ export function createEmptyLimitDiscountActivity(perspective?: ActivityPerspecti
     activityCode: '',
     shareMutexRelation: 'mutex_all',
     participantUser: 'registered_member',
+    participantTargetIds: [],
     titleDisplay: 'show',
     goodsLabelDisplay: 'show',
     memberTagIds: [],
@@ -213,6 +228,10 @@ const quotaDemoStart = new Date()
 const quotaDemoEnd = new Date(quotaDemoStart)
 quotaDemoStart.setDate(quotaDemoStart.getDate() - 7)
 quotaDemoEnd.setDate(quotaDemoEnd.getDate() + 30)
+const snackStart = new Date()
+const snackEnd = new Date()
+snackStart.setDate(snackStart.getDate() + 7)
+snackEnd.setDate(snackEnd.getDate() + 37)
 const quotaDemoWindow = {
   startTime: formatDateTime(quotaDemoStart),
   endTime: formatDateTime(quotaDemoEnd),
@@ -335,8 +354,8 @@ export const initialLimitDiscountActivities: LimitDiscountActivityForm[] = [
     name: '小食减价',
     title: '立减特惠',
     goodsLabel: '立减',
-    startTime: '2026-11-01 00:00:00',
-    endTime: '2026-11-30 23:59:59',
+    startTime: formatDateTime(snackStart),
+    endTime: formatDateTime(snackEnd),
     orderTypes: ['dine_in', 'delivery_pickup'],
     storeMode: 'all',
     discountMethod: 'reduce',

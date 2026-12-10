@@ -105,6 +105,7 @@ export function WizardStepCards({
   step,
   previewStep,
   pendingCounts,
+  validateStep,
   onGoToStep,
 }: {
   steps: string[]
@@ -112,14 +113,16 @@ export function WizardStepCards({
   previewStep: number
   /** 各配置步待填数；长度通常为 previewStep，末步忽略 */
   pendingCounts?: number[]
+  validateStep?: (step: number) => string | null
   onGoToStep: (index: number) => void
 }) {
   return (
     <div className="step-shell">
       <div className="step-full">
         {steps.map((label, i) => {
-          const pending = pendingCounts?.[i] ?? 0
-          const done = i < step
+          const pending = i === previewStep ? 0 : pendingCounts?.[i] ?? (validateStep?.(i) ? 1 : 0)
+          const done = i < step && !pending
+          const incomplete = pendingCounts ? `待填 ${pending} 项` : '待完善'
           const active = i === step
           const available = i <= step
           return (
@@ -128,6 +131,7 @@ export function WizardStepCards({
               type="button"
               className={`step-card ${done ? 'done' : ''} ${active ? 'active' : ''} ${available ? 'available' : ''}`}
               onClick={() => onGoToStep(i)}
+              aria-current={active ? "step" : undefined}
               disabled={!available}
             >
               <div className="step-circle">{done ? '✓' : i + 1}</div>
@@ -137,7 +141,7 @@ export function WizardStepCards({
                   {i === previewStep
                     ? '复核并保存'
                     : pending > 0
-                      ? `待填 ${pending} 项`
+                      ? incomplete
                       : done || active
                         ? '已完成'
                         : '未开始'}
@@ -177,12 +181,4 @@ export function WizardFooterBar({
       )}
     </div>
   )
-}
-
-/** 将各步 validateStep 结果汇总为待填数（有错记 1，便于角标） */
-export function countStepPendings(
-  stepCount: number,
-  validate: (step: number) => string | null,
-): number[] {
-  return Array.from({ length: stepCount }, (_, i) => (validate(i) ? 1 : 0))
 }

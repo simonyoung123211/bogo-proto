@@ -1,5 +1,6 @@
 import type { ActivityForm, Product } from '../types'
 import { products } from '../mockData'
+import { promotionParticipantLabel } from './promotionParticipants'
 
 /** 消费者端固定承接的买A送B活动 ID */
 export const CONSUMER_BOGO_ACTIVITY_ID = 'act-bogo-001'
@@ -231,6 +232,7 @@ export function mapMerchantBogoToConsumer(activity: ActivityForm): ConsumerBogoB
     rules: [],
     ruleFields: [
       { label: '活动时间', value: `${activity.startTime} ~ ${activity.endTime}` },
+      { label: '参与用户', value: promotionParticipantLabel(activity) },
       {
         label: '赠品优惠',
         value: activity.giftDiscountCapByMainSku
@@ -252,7 +254,7 @@ export function mapMerchantBogoToConsumer(activity: ActivityForm): ConsumerBogoB
     defaultSpecsByProduct,
     giftGroups,
     extraGiftGroup,
-    memberOnly: activity.participantUser === 'registered_member',
+    memberOnly: activity.participantUser !== 'all_users',
     giftRule: 'choose_from_list',
     giftGroup1Subtitle: group1?.displaySubtitle?.trim() || undefined,
     giftDiscountCapByMainSku: !!activity.giftDiscountCapByMainSku,

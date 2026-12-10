@@ -1,3 +1,4 @@
+import { useListContext } from '../utils/useListContext'
 import { ActivityListTable, ActivityScopeLink as SnapshotLink } from '../components/ActivityListTable'
 import { RowActionMenu } from '../components/RowActionMenu'
 import { useActivityListClock } from '../utils/activityListTime'
@@ -10,7 +11,8 @@ import { GeneralSettingsModal } from '../components/GeneralSettingsModal'
 import { PauseConfirmModal, PauseDemoGroup, ResumeConfirmModal } from '../components/ActivityPauseControls'
 import { SimulateStoreClosureModal } from '../components/SimulateStoreClosureModal'
 import { StoreConfigIssueBadge } from '../components/StoreConfigIssueBadge'
-import { MORE_STATUS_TABS, PARTICIPANT_USER_OPTIONS, PAUSE_OVERDUE_MINUTES, PRIMARY_STATUS_TABS, STATUS_LABELS, stores } from '../mockData'
+import { MORE_STATUS_TABS, PAUSE_OVERDUE_MINUTES, PRIMARY_STATUS_TABS, STATUS_LABELS, stores } from '../mockData'
+import { BOGO_PARTICIPANT_OPTIONS } from '../utils/promotionParticipants'
 import type { ActivityForm, ActivityStatus, GeneralSettings, ListFilters } from '../types'
 import {
   canPause,
@@ -85,7 +87,7 @@ export function ActivityList({
   onSimulateStoreClosure,
   onToast,
 }: ActivityListProps) {
-  const [filters, setFilters] = useState<ListFilters>(EMPTY_FILTERS)
+  const { filters, setFilters, page, setPage } = useListContext('Bogo', EMPTY_FILTERS)
   const [pauseTarget, setPauseTarget] = useState<ActivityForm | null>(null)
   const [resumeTarget, setResumeTarget] = useState<ActivityForm | null>(null)
   const [voidTarget, setVoidTarget] = useState<string | null>(null)
@@ -99,7 +101,6 @@ export function ActivityList({
     activity: ActivityForm
     type: ActivityScopeSnapshotType
   } | null>(null)
-  const [page, setPage] = useState(1)
   const [enableRowAnim, setEnableRowAnim] = useState(true)
   const [generalSettings, setGeneralSettings] = useState<GeneralSettings>(loadGeneralSettings)
 
@@ -121,9 +122,6 @@ export function ActivityList({
   const rangeStart = filtered.length === 0 ? 0 : (currentPage - 1) * PAGE_SIZE + 1
   const rangeEnd = Math.min(currentPage * PAGE_SIZE, filtered.length)
 
-  useEffect(() => {
-    setPage(1)
-  }, [filters])
 
   const statusCounts = useMemo(
     () => countActivitiesByStatus(activities, filters),
@@ -163,7 +161,7 @@ export function ActivityList({
   }
 
   return (
-    <div className="page-card page-card--list">
+    <div className="page-card page-card--list promo-list">
       {overdueCount > 0 && (
         <div className="alert-banner alert-banner--danger">
           <span className="alert-banner__icon">!</span>
@@ -204,40 +202,6 @@ export function ActivityList({
       </header>
 
       <div className="list-chrome">
-        <div className="status-tabs status-tabs--pill">
-          {PRIMARY_STATUS_TABS.map((s) => (
-            <button
-              key={s}
-              type="button"
-              className={`status-tab ${filters.status === s ? 'is-active' : ''}`}
-              onClick={() => setStatusTab(s)}
-            >
-              {STATUS_LABELS[s]}
-              <span className="status-tab__count">{statusCounts[s]}</span>
-            </button>
-          ))}
-          <StatusMoreMenu
-            open={statusMoreOpen}
-            active={isMoreStatusActive}
-            activeLabel={isMoreStatusActive ? STATUS_LABELS[filters.status] : '更多状态'}
-            activeCount={isMoreStatusActive ? statusCounts[filters.status as ActivityStatus] : undefined}
-            onToggle={() => setStatusMoreOpen((v) => !v)}
-            onClose={() => setStatusMoreOpen(false)}
-          >
-            {MORE_STATUS_TABS.map((s) => (
-              <button
-                key={s}
-                type="button"
-                className={filters.status === s ? 'is-active' : ''}
-                onClick={() => setStatusTab(s)}
-              >
-                {STATUS_LABELS[s]}
-                <span className="status-more-menu__count">{statusCounts[s]}</span>
-              </button>
-            ))}
-          </StatusMoreMenu>
-        </div>
-
         <ActivityListSearchPanel
           values={filters}
           resultCount={filtered.length}
@@ -248,7 +212,7 @@ export function ActivityList({
             { key: 'startDate', label: '开始日期' },
             { key: 'endDate', label: '结束日期' },
             { key: 'activityCode', label: '活动编码' },
-            { key: 'participantUser', label: '参与用户类型', options: Object.fromEntries(PARTICIPANT_USER_OPTIONS.map((option) => [option.value, option.label])) },
+            { key: 'participantUser', label: '参与用户类型', options: Object.fromEntries(BOGO_PARTICIPANT_OPTIONS.map((option) => [option.value, option.label])) },
             { key: 'storeId', label: '参与门店', options: Object.fromEntries(stores.map((store) => [store.id, store.name])) },
           ], (patch) => setFilters((current) => ({ ...current, ...patch })))}
           advancedFields={<>
@@ -276,7 +240,7 @@ export function ActivityList({
               <label htmlFor="bogo-user-filter">参与用户类型</label>
               <select id="bogo-user-filter" className="input input--filter" value={filters.participantUser} onChange={(event) => setFilters((current) => ({ ...current, participantUser: event.target.value as ListFilters['participantUser'] }))}>
                 <option value="all">全部</option>
-                {PARTICIPANT_USER_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                {BOGO_PARTICIPANT_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
               </select>
             </div>
             <div className="filter-item">
@@ -288,9 +252,44 @@ export function ActivityList({
             </div>
           </>}
         />
+        <div className="status-tabs status-tabs--pill">
+          {PRIMARY_STATUS_TABS.map((s) => (
+            <button
+              key={s}
+              type="button"
+              aria-pressed={filters.status === s} className={`status-tab ${filters.status === s ? 'is-active' : ''}`}
+              onClick={() => setStatusTab(s)}
+            >
+              {STATUS_LABELS[s]}
+              <span className="status-tab__count">{statusCounts[s]}</span>
+            </button>
+          ))}
+          <StatusMoreMenu
+            open={statusMoreOpen}
+            active={isMoreStatusActive}
+            activeLabel={isMoreStatusActive ? STATUS_LABELS[filters.status] : '更多状态'}
+            activeCount={isMoreStatusActive ? statusCounts[filters.status as ActivityStatus] : undefined}
+            onToggle={() => setStatusMoreOpen((v) => !v)}
+            onClose={() => setStatusMoreOpen(false)}
+          >
+            {MORE_STATUS_TABS.map((s) => (
+              <button
+                key={s}
+                type="button"
+                className={filters.status === s ? 'is-active' : ''}
+                onClick={() => setStatusTab(s)}
+              >
+                {STATUS_LABELS[s]}
+                <span className="status-more-menu__count">{statusCounts[s]}</span>
+              </button>
+            ))}
+          </StatusMoreMenu>
+        </div>
       </div>
 
       <ActivityListTable
+        hasActivities={activities.length > 0}
+        onReset={() => setFilters(EMPTY_FILTERS)}
         activities={pageRows}
         now={now}
         onToast={onToast}

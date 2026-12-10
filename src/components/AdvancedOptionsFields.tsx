@@ -1,5 +1,8 @@
 import { useState } from 'react'
-import { MEMBER_TAG_OPTIONS, PARTICIPANT_USER_OPTIONS } from '../mockData'
+import { MEMBER_TAG_OPTIONS } from '../mockData'
+import { hasGiftStorage } from '../utils/activity'
+import { BOGO_PARTICIPANT_OPTIONS, promotionParticipantLabel } from '../utils/promotionParticipants'
+import { PromotionParticipantField } from './PromotionParticipantField'
 import type { ActivityForm, DisplayToggle } from '../types'
 
 const CODE_MAX = 30
@@ -61,19 +64,11 @@ export function AdvancedOptionsFields({ activity, readOnly, onChange }: Advanced
           </FormRow>
 
           <FormRow label="参与用户">
-            <div>
-              <select
-                className="input input--wide"
-                disabled={readOnly}
-                value={activity.participantUser}
-                onChange={(e) => update('participantUser', e.target.value as ActivityForm['participantUser'])}
-              >
-                {PARTICIPANT_USER_OPTIONS.map((o) => (
-                  <option key={o.value} value={o.value}>{o.label}</option>
-                ))}
-              </select>
-              <p className="field-hint">全部用户不包含游客用户（未授权手机号的用户）。</p>
-            </div>
+            <PromotionParticipantField activity={activity} options={BOGO_PARTICIPANT_OPTIONS} disabled={readOnly}
+              onChange={(config) => onChange({ ...activity, ...config })} />
+            {activity.participantUser === 'all_users' && hasGiftStorage(activity) && (
+              <p className="field-hint">游客领取寄存券前，须授权手机号注册为会员。</p>
+            )}
           </FormRow>
 
           <FormRow label="打标签">
@@ -181,7 +176,7 @@ function FormRow({ label, children }: { label: string; children: React.ReactNode
 
 export function formatAdvancedOptionsPreview(activity: ActivityForm) {
   const shareLabel = activity.shareMutexRelation === 'share_all' ? '全部活动/券 共享' : '全部活动/券 互斥'
-  const userLabel = PARTICIPANT_USER_OPTIONS.find((o) => o.value === activity.participantUser)?.label ?? '-'
+  const userLabel = promotionParticipantLabel(activity)
   const tagLabel = MEMBER_TAG_OPTIONS.find((o) => o.value === activity.memberTagId)?.label ?? '未选择'
   const display = (v: DisplayToggle) => (v === 'show' ? '展示' : '不展示')
   return { shareLabel, userLabel, tagLabel, display }

@@ -30,7 +30,7 @@ export function ActivityListSearchPanel({
   keywordLabel = '活动名称 / ID',
   keywordPlaceholder = '搜索活动名称或活动 ID',
 }: ActivityListSearchPanelProps) {
-  const [expanded, setExpanded] = useState(false)
+  const [expanded, setExpanded] = useState(advancedFilters.length > 0)
   const advancedId = useId()
   const keywordId = useId()
   const chips: ActivitySearchChip[] = []
@@ -83,6 +83,7 @@ export function ActivityListSearchPanel({
               {advancedFilters.length > 0 && <span className="activity-search-panel__count">{advancedFilters.length}</span>}
               <IconChevron />
             </button>
+            <button type="button" className="btn btn--default" onClick={reset}>重置</button>
           </div>
         </div>
         {expanded && <div id={advancedId} className="activity-search-panel__advanced">{advancedFields}</div>}

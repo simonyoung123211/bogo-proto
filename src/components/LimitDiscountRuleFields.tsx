@@ -1,27 +1,27 @@
 import { useState } from 'react'
 import { MEMBER_TAG_OPTIONS } from '../mockData'
 import {
-  LIMIT_DISCOUNT_PARTICIPANTS,
   PERIOD_OPTIONS,
   WEEKDAY_OPTIONS,
   createTimeRange,
 } from '../mockLimitDiscountData'
 import type { LimitDiscountActivityForm, LimitType } from '../types'
 import { LimitDiscountDateRange } from './LimitDiscountDateRange'
-import { ProductPicker } from './ProductPicker'
+import { LimitDiscountPaymentFields, LimitDiscountThresholdFields } from './LimitDiscountEligibilityFields'
+import { PromotionParticipantField } from './PromotionParticipantField'
 
 interface LimitDiscountRuleFieldsProps {
   activity: LimitDiscountActivityForm
   readOnly?: boolean
   published?: LimitDiscountActivityForm
+  openAdvanced?: boolean
   onChange: (activity: LimitDiscountActivityForm) => void
 }
 
-export function LimitDiscountRuleFields({ activity, readOnly, published, onChange }: LimitDiscountRuleFieldsProps) {
+export function LimitDiscountRuleFields({ activity, readOnly, published, openAdvanced, onChange }: LimitDiscountRuleFieldsProps) {
   const [moreOpen, setMoreOpen] = useState(activity.holidayInactive || activity.inactiveRanges.length > 0)
-  const [advancedOpen, setAdvancedOpen] = useState(true)
+  const [advancedOpen, setAdvancedOpen] = useState(Boolean(openAdvanced) || activity.thresholdType === 'limited' || activity.paymentLimitType === 'limited')
   const [example, setExample] = useState<string | null>(null)
-  const [pickingThreshold, setPickingThreshold] = useState(false)
   const locked = readOnly || Boolean(published)
 
   const update = <K extends keyof LimitDiscountActivityForm>(key: K, value: LimitDiscountActivityForm[K]) => {
@@ -131,40 +131,6 @@ export function LimitDiscountRuleFields({ activity, readOnly, published, onChang
       )}
 
       <div className="form-section__title" style={{ marginTop: 20 }}>活动规则</div>
-      <FormRow label="门槛限制" required>
-        <YesNo value={activity.thresholdType} disabled={locked} unlimitedLabel="不限" limitedLabel="限制" onChange={(v) => update('thresholdType', v)} />
-        {activity.thresholdType === 'limited' && (
-          <div style={{ marginTop: 8 }}>
-            <div className="rule-sentence">
-              <span>消费金额满</span>
-              <input className="input" style={{ width: 100 }} type="number" min={0.01} step={0.01} disabled={locked} value={activity.thresholdAmount} onChange={(e) => update('thresholdAmount', Number(e.target.value))} />
-              <span>元</span>
-            </div>
-            <p className="field-hint">按购买指定门槛商品原价计算门槛金额</p>
-            <div style={{ marginTop: 8 }}>
-              <span className="field-hint">商品范围：</span>
-              <RadioGroup
-                disabled={locked}
-                value={activity.thresholdGoodsScope}
-                options={[{ value: 'all', label: '全部商品' }, { value: 'exclude', label: '排除商品' }, { value: 'include', label: '指定商品' }]}
-                onChange={(v) => update('thresholdGoodsScope', v as LimitDiscountActivityForm['thresholdGoodsScope'])}
-              />
-            </div>
-            {activity.thresholdGoodsScope !== 'all' && (
-              <p className="field-hint">
-                已{activity.thresholdGoodsScope === 'exclude' ? '排除' : '指定'} {activity.thresholdProductIds.length} 件商品
-                {!locked && <button type="button" className="link-btn" onClick={() => setPickingThreshold(true)}>选择商品</button>}
-              </p>
-            )}
-            <div className="checkbox-group" style={{ marginTop: 8 }}>
-              <span className="field-hint">消费金额包含：</span>
-              <label className="checkbox"><input type="checkbox" disabled={locked} checked={activity.thresholdIncludeTopping} onChange={(e) => update('thresholdIncludeTopping', e.target.checked)} />加料商品金额</label>
-              <label className="checkbox"><input type="checkbox" disabled={locked} checked={activity.thresholdIncludeCombo} onChange={(e) => update('thresholdIncludeCombo', e.target.checked)} />套餐加价子商品</label>
-              <label className="checkbox"><input type="checkbox" disabled={locked} checked={activity.thresholdIncludePractice} onChange={(e) => update('thresholdIncludePractice', e.target.checked)} />做法加价金额</label>
-            </div>
-          </div>
-        )}
-      </FormRow>
       <FormRow label="加料商品是否参与优惠" required>
         <RadioGroup disabled={locked} value={activity.toppingDiscount} options={[{ value: 'no', label: '不参与' }, { value: 'yes', label: '参与' }]} onChange={(v) => update('toppingDiscount', v as 'no' | 'yes')} />
         <p className="field-hint">选择参与，则商品中加料商品的价格参与优惠计算，例如A商品5元，加料商品2元，则参与优惠计算的金额为5+2=7元</p>
@@ -235,9 +201,16 @@ export function LimitDiscountRuleFields({ activity, readOnly, published, onChang
         <p className="field-hint">开启限制优惠商品件数时，默认优惠每单中选购价格高的商品。可设置为优惠价格低的商品。举例，A商品有大中小三种规格，每种规格价格不等为3元、2元、1元，下单时选购大中小各1件，则优惠价格从高到低或者从低到高进行优惠。</p>
       </FormRow>
 
-      <button type="button" className="link-btn" onClick={() => setAdvancedOpen((v) => !v)}>{advancedOpen ? '收起高级选项' : '高级选项'}</button>
+      <button type="button" className="link-btn" aria-expanded={advancedOpen} data-advanced-options="limit-discount" onClick={() => setAdvancedOpen((v) => !v)}>{advancedOpen ? '收起高级选项' : '高级选项'}</button>
       {advancedOpen && (
         <>
+          <FormRow label="门槛限制" required>
+            <LimitDiscountThresholdFields activity={activity} disabled={locked} onChange={onChange} />
+          </FormRow>
+          <FormRow label="支付方式限制">
+            <LimitDiscountPaymentFields activity={activity} disabled={locked} onChange={onChange} />
+            {published && <p className="field-hint">活动已发布，支付方式限制已锁定。</p>}
+          </FormRow>
           <FormRow label="活动编码">
             <CharInput disabled={locked} value={activity.activityCode} max={30} placeholder="请输入活动编码" onChange={(v) => update('activityCode', v)} />
             <p className="field-hint">用于第三方ERP对接，可不填</p>
@@ -252,14 +225,8 @@ export function LimitDiscountRuleFields({ activity, readOnly, published, onChang
             <p className="field-hint">全部活动/券共享：和所有促销活动和优惠券共享，设置共享后在【共享关系】菜单中将无法进行选择；全部活动/券互斥：若设置指定共享关系需设置【全部互斥】，创建完成后前往【共享关系】进行配置。</p>
           </FormRow>
           <FormRow label="参与用户" required>
-            <div className="radio-group radio-group--vertical">
-              {LIMIT_DISCOUNT_PARTICIPANTS.map((item) => (
-                <label key={item.value} className="radio">
-                  <input type="radio" disabled={locked} checked={activity.participantUser === item.value} onChange={() => update('participantUser', item.value)} />
-                  <span>{item.label}<span className="field-hint" style={{ marginLeft: 8 }}>{item.hint}</span></span>
-                </label>
-              ))}
-            </div>
+            <PromotionParticipantField activity={activity} disabled={locked}
+              onChange={(config) => onChange({ ...activity, ...config })} />
           </FormRow>
           <FormRow label="活动标题展示">
             <RadioGroup disabled={readOnly} value={activity.titleDisplay} options={[{ value: 'show', label: '展示' }, { value: 'hide', label: '不展示' }]} onChange={(v) => update('titleDisplay', v as LimitDiscountActivityForm['titleDisplay'])} />
@@ -306,13 +273,6 @@ export function LimitDiscountRuleFields({ activity, readOnly, published, onChang
             <div className="modal__footer"><button type="button" className="btn btn--primary" onClick={() => setExample(null)}>知道了</button></div>
           </div>
         </div>
-      )}
-      {pickingThreshold && (
-        <ProductPicker
-          selectedIds={activity.thresholdProductIds}
-          onChange={(ids) => update('thresholdProductIds', ids)}
-          onClose={() => setPickingThreshold(false)}
-        />
       )}
     </>
   )

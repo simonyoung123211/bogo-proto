@@ -1,3 +1,4 @@
+import { RowActionMenu } from '../components/RowActionMenu'
 import { useEffect, useRef, useState } from 'react'
 import { PauseConfirmModal, ResumeConfirmModal } from '../components/ActivityPauseControls'
 import { DetailTable, LimitDiscountConfigReview, limitDiscountUserLimits } from '../components/LimitDiscountConfigReview'
@@ -37,6 +38,7 @@ interface Props {
 export function LimitDiscountActivityDetail({
   activity, perspectiveName, canManage, onBack, onEdit, onExtend, onCopy, onParticipation, onPause, onResume, onVoid,
 }: Props) {
+  const [more, setMore] = useState(false)
   const [tab, setTab] = useState<Tab>('overview')
   const [confirm, setConfirm] = useState<'pause' | 'resume' | 'void' | null>(null)
   const [now, setNow] = useState(() => Date.now())
@@ -74,17 +76,21 @@ export function LimitDiscountActivityDetail({
             <span className={`status-badge status-badge--${status}`}>{STATUS_LABELS[status]}</span>
           </div>
           <div className="ld-detail-actions">
-            {canManage && published && !expired && <button type="button" className="btn btn--default" onClick={onExtend}>续期</button>}
             {canManage && canEditLimitDiscount(status) && <button type="button" className="btn btn--primary" onClick={onEdit}>编辑活动</button>}
             {status !== 'draft' && <button type="button" className="btn btn--default" onClick={onParticipation}>参与记录</button>}
-            <button type="button" className="btn btn--default" onClick={onCopy}>复制</button>
-            {status !== 'draft' && <button type="button" className="btn btn--default" onClick={() => {
-              setTab('overview')
-              requestAnimationFrame(() => document.getElementById('ld-detail-effects')?.scrollIntoView({ block: 'start' }))
-            }}>活动效果</button>}
-            {canManage && canPause(status) && !expired && <button type="button" className="btn btn--default" onClick={() => setConfirm('pause')}>暂停</button>}
-            {canManage && canResume(status) && <button type="button" className="btn btn--default" onClick={() => setConfirm('resume')}>恢复</button>}
-            {canManage && (published || status === 'pending') && <button type="button" className="btn btn--default" onClick={() => setConfirm('void')}>作废</button>}
+            <RowActionMenu open={more} onToggle={() => setMore(!more)} onClose={() => setMore(false)}>
+              <div onClick={() => setMore(false)}>
+                {canManage && published && !expired && <button type="button" onClick={onExtend}>续期</button>}
+                <button type="button" onClick={onCopy}>复制</button>
+                {status !== 'draft' && <button type="button" onClick={() => {
+                  setTab('overview')
+                  requestAnimationFrame(() => document.getElementById('ld-detail-effects')?.scrollIntoView({ block: 'start' }))
+                }}>活动效果</button>}
+                {canManage && canPause(status) && !expired && <button type="button" onClick={() => setConfirm('pause')}>暂停</button>}
+                {canManage && canResume(status) && <button type="button" onClick={() => setConfirm('resume')}>恢复</button>}
+                {canManage && (published || status === 'pending') && <button type="button" className="is-danger" onClick={() => setConfirm('void')}>作废</button>}
+              </div>
+            </RowActionMenu>
           </div>
         </div>
         <div className="wizard-header__meta">

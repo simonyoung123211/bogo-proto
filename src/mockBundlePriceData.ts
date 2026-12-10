@@ -113,6 +113,7 @@ export function createEmptyBundlePriceActivity(): BundlePriceActivityForm {
     storeIds: [],
     shareMutexRelation: 'mutex_all',
     participantUser: 'all_users',
+    participantTargetIds: [],
     memberTagId: '',
     activityCode: '',
     titleDisplay: 'show',
